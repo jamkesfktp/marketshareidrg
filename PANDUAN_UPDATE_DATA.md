@@ -7,12 +7,18 @@
 
 ## Rumus tarif
 
-Setiap skenario dihitung dengan `CW Asli × Adj Factor × NBR`. Nilai dasar NBR yang disediakan:
+AF sementara ditetapkan `1,00`. Aplikasi menyediakan dua basis CW untuk masing-masing skenario NBR:
+
+- `CW Asli × NBR × AF`
+- `(CW Asli × Adj CW) × NBR × AF`
+
+Nilai `CW Asli` dan `Adj CW` dibaca terpisah dari `data/spending-tariffs.tsv`. Nilai dasar NBR yang disediakan:
 
 | Skenario | Rawat Inap (RI) | Rawat Jalan (RJ) |
 | --- | ---: | ---: |
 | NBR A | Rp8.333.041 | Rp424.629 |
 | NBR B | Rp8.037.060 | Rp461.474 |
+| NBR C | Rp8.375.163 | Rp427.145 |
 
 Nilai RI dan RJ dapat diubah dari aplikasi. Perubahan tersimpan di browser tersebut dan langsung menghitung ulang kedua periode.
 

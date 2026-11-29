@@ -8,8 +8,9 @@ const INPUTS = {
   okt_oct: process.env.OKT_OKT_CSV || 'C:\\Users\\PUSBIKES-KEMKES\\Downloads\\TARIF\\spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv'
 };
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
-const NBR = { A: { RI: 8333041, RJ: 424629 }, B: { RI: 8037060, RJ: 461474 } };
-const VECTOR_LENGTH = 15;
+const NBR = { A: { RI: 8333041, RJ: 424629 }, B: { RI: 8037060, RJ: 461474 }, C: { RI: 8375163, RJ: 427145 } };
+const AF = 1;
+const VECTOR_LENGTH = 17;
 const ZERO = () => Array(VECTOR_LENGTH).fill(0);
 const add = (a, b) => { for (let i = 0; i < VECTOR_LENGTH; i++) a[i] = (a[i] || 0) + (b[i] || 0); };
 const text = value => String(value ?? '').trim();
@@ -75,8 +76,9 @@ function ensureService(hospital, service, competency) {
 function getIndices(headers) { return Object.fromEntries(headers.map((name, i) => [name.toLowerCase().trim(), i])); }
 function sumBasis(vector, cases, tariff, ptd) {
   if (!tariff) return false;
-  const basis = cases * tariff.cwAdj;
-  vector[ptd === '1' ? 13 : 14] += basis;
+  const ri = ptd === '1';
+  vector[ri ? 13 : 14] += cases * tariff.cwRaw * AF;
+  vector[ri ? 15 : 16] += cases * tariff.cwAdj * AF;
   return true;
 }
 function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedCases, totalCases, malformedRows) {
@@ -102,11 +104,15 @@ function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedC
       defaultTargetCode: hospitals.has('3372015') ? '3372015' : hospitals.keys().next().value,
       hospitalCount: hospitals.size, sourceServiceCount: serviceSet.size,
       unmatchedTariffCases: Math.max(0, totalCases - matchedCases), matchedTariffCases: matchedCases,
-      totalCases, malformedRows, tariffFormula: 'CW Asli × Adj Factor × NBR', nbrScenarioDefaults: NBR,
+      totalCases, malformedRows, tariffFormula: 'CW Asli × NBR × AF (AF=1 sementara); (CW Asli × Adj CW) × NBR × AF (AF=1 sementara)', nbrScenarioDefaults: NBR,
       competencySource: sourceFile,
       tariffScenarios: {
-        cw_nbr_adj_a: { index: 9, label: 'Skenario A · CW × NBR A × Adj Factor' },
-        cw_nbr_adj_b: { index: 10, label: 'Skenario B · CW × NBR B × Adj Factor' }
+        cw_raw_nbr_af_a: { index: 9, label: 'CW Asli × NBR A × AF' },
+        cw_raw_nbr_af_b: { index: 9, label: 'CW Asli × NBR B × AF' },
+        cw_raw_nbr_af_c: { index: 9, label: 'CW Asli × NBR C × AF' },
+        cw_adj_nbr_af_a: { index: 9, label: '(CW Asli × Adj CW) × NBR A × AF' },
+        cw_adj_nbr_af_b: { index: 9, label: '(CW Asli × Adj CW) × NBR B × AF' },
+        cw_adj_nbr_af_c: { index: 9, label: '(CW Asli × Adj CW) × NBR C × AF' }
       }
     },
     severityLabels: { 1: 'Dasar', 2: 'Madya', 3: 'Utama', 4: 'Paripurna' },
@@ -119,13 +125,11 @@ function initialRates(dataset) {
     for (const key of ['total', 'unclassified']) {
       const m = entity[key];
       if (Array.isArray(m) && m.length >= VECTOR_LENGTH) {
-        m[9] = m[13] * NBR.A.RI + m[14] * NBR.A.RJ;
-        m[10] = m[13] * NBR.B.RI + m[14] * NBR.B.RJ;
+        m[9] = m[15] * NBR.A.RI + m[16] * NBR.A.RJ;
       }
     }
     if (entity.severity) for (const m of Object.values(entity.severity)) if (Array.isArray(m) && m.length >= VECTOR_LENGTH) {
-      m[9] = m[13] * NBR.A.RI + m[14] * NBR.A.RJ;
-      m[10] = m[13] * NBR.B.RI + m[14] * NBR.B.RJ;
+      m[9] = m[15] * NBR.A.RI + m[16] * NBR.A.RJ;
     }
     if (entity.services) for (const s of Object.values(entity.services)) visit(s);
   };
@@ -140,7 +144,9 @@ function loadTariffMap() {
     if (r.length < 11) continue;
     const ptd = text(r[0]), drg = text(r[3]);
     if (!ptd || !drg) continue;
-    map.set(`${ptd}:${drg}`, { cwAdj: parseIndonesian(r[7]) * parseIndonesian(r[9]) });
+    const cwRaw = parseIndonesian(r[7]);
+    const cwAdjusted = parseIndonesian(r[9]);
+    map.set(`${ptd}:${drg}`, { cwRaw, cwAdj: cwRaw * cwAdjusted });
   }
   return map;
 }
@@ -198,16 +204,18 @@ async function processCsv(period, file, tariffMap, idrgService) {
       const scatterKey = [drg, ownership, hospitalClass, rawatClass, region].join('\u001f');
       let segment = byService.get(scatterKey);
       if (!segment) {
-        segment = [drg, description, ownership, hospitalClass, rawatClass, region, 0, 0, 0, 0, 0, 0];
+        segment = [drg, description, ownership, hospitalClass, rawatClass, region, 0, 0, 0, 0, 0, 0, 0, 0];
         byService.set(scatterKey, segment);
       }
       segment[6] += cases;
       segment[7] += number(get('total_tarif_inacbg'));
       if (tariff) {
-        const basis = cases * tariff.cwAdj;
-        segment[11] += basis;
-        segment[9] += basis * (ptd === '1' ? NBR.A.RI : NBR.A.RJ);
-        segment[10] += basis * (ptd === '1' ? NBR.B.RI : NBR.B.RJ);
+        const nbrType = ptd === '1' ? 'RI' : 'RJ';
+        const rawBasis = cases * tariff.cwRaw * AF;
+        const adjustedBasis = cases * tariff.cwAdj * AF;
+        segment[11] += adjustedBasis;
+        segment[13] += rawBasis;
+        segment[9] += adjustedBasis * NBR.A[nbrType];
       }
     }
     let h = hospitals.get(code);

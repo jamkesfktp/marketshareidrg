@@ -20,7 +20,7 @@
     "js/idrg-map-data.js?v=20261107-clean-scatter",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261129-national-dataset"
+    "js/app.js?v=20261129-nbr-af-cw-basis"
   ];
 
   function appendScript(src) {
@@ -35,7 +35,7 @@
 
   try {
     if (!window.DecompressionStream) throw new Error("Browser ini belum mendukung pembacaan data terkompresi. Gunakan browser terbaru.");
-    const response = await fetch("js/data.json.gz?v=20261107-formula-nbr", { cache: "no-cache" });
+    const response = await fetch("js/data.json.gz?v=20261129-nbr-af-cw-basis", { cache: "no-cache" });
     if (!response.ok) throw new Error(`Data aplikasi gagal diunduh (HTTP ${response.status}).`);
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
