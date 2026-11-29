@@ -10909,7 +10909,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
   function applyNationalIdrgScope() {
     state.excludeUnmapped = false;
-    if (activeDatasetKey !== "jan_des") switchDatasetPeriod("jan_des");
+    // Keep the dataset and tariff scenario selected in the sidebar for national reporting.
     data = originalData;
     recalculateTotals();
     updateDataState();
@@ -10919,7 +10919,6 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     if (muhammadiyahToggle) muhammadiyahToggle.checked = false;
     const excludeLevelZeroToggle = document.getElementById("excludeUnmappedToggle");
     if (excludeLevelZeroToggle) excludeLevelZeroToggle.checked = false;
-    updateActiveTariff("cw_nbr_adj_a");
     applyFilters();
     updateButtonLabels();
   }
