@@ -10,7 +10,7 @@ const INPUTS = {
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
 const NBR = { A: { RI: 8333041, RJ: 424629 }, B: { RI: 8037060, RJ: 461474 }, C: { RI: 8375163, RJ: 427145 } };
 const AF = 1;
-const VECTOR_LENGTH = 21;
+const VECTOR_LENGTH = 25;
 const ZERO = () => Array(VECTOR_LENGTH).fill(0);
 const add = (a, b) => { for (let i = 0; i < VECTOR_LENGTH; i++) a[i] = (a[i] || 0) + (b[i] || 0); };
 const text = value => String(value ?? '').trim();
@@ -79,11 +79,17 @@ function sumBasis(vector, cases, tariff, ptd) {
   const ri = ptd === '1';
   const af6 = Number.isFinite(tariff.afTh6) ? tariff.afTh6 : AF;
   const af10 = Number.isFinite(tariff.afTh10) ? tariff.afTh10 : AF;
-  vector[ri ? 13 : 14] += cases * tariff.cwRaw * af6;
-  vector[ri ? 15 : 16] += cases * tariff.cwRaw * af10;
-  vector[ri ? 17 : 18] += cases * tariff.cwAdj * af6;
-  vector[ri ? 19 : 20] += cases * tariff.cwAdj * af10;
-  return true;
+  if (tariff.hasTariff) {
+    vector[ri ? 13 : 14] += cases * tariff.cwRaw * af6;
+    vector[ri ? 15 : 16] += cases * tariff.cwRaw * af10;
+    vector[ri ? 17 : 18] += cases * tariff.cwAdj * af6;
+    vector[ri ? 19 : 20] += cases * tariff.cwAdj * af10;
+  }
+  if (Number.isFinite(tariff.cwAwal)) {
+    vector[ri ? 21 : 22] += cases * tariff.cwAwal * af6;
+    vector[ri ? 23 : 24] += cases * tariff.cwAwal * af10;
+  }
+  return Boolean(tariff.hasTariff || Number.isFinite(tariff.cwAwal));
 }
 function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedCases, totalCases, malformedRows) {
   const regional = { total: ZERO(), severity: {}, unclassified: ZERO(), services: {} };
@@ -108,7 +114,7 @@ function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedC
       defaultTargetCode: hospitals.has('3372015') ? '3372015' : hospitals.keys().next().value,
       hospitalCount: hospitals.size, sourceServiceCount: serviceSet.size,
       unmatchedTariffCases: Math.max(0, totalCases - matchedCases), matchedTariffCases: matchedCases,
-      totalCases, malformedRows, tariffFormula: 'CW Asli × NBR × AF TH 6%/10%; (CW Asli × Adj CW) × NBR × AF TH 6%/10%; AF=1 bila DRG tidak ditemukan', afFactorSource: 'data/af-factors.tsv', afFallback: 1, nbrScenarioDefaults: NBR,
+      totalCases, malformedRows, tariffFormula: 'CW Asli/CW Awal × NBR × AF TH 6%/10%; (CW Asli × Adj CW) × NBR × AF TH 6%/10%; AF=1 bila DRG tidak ditemukan', cwAwalSource: 'data/af-factors.tsv', afFactorSource: 'data/af-factors.tsv', afFallback: 1, nbrScenarioDefaults: NBR,
       competencySource: sourceFile,
       tariffScenarios: {
         cw_raw_nbr_af_a: { index: 9, label: 'CW Asli × NBR A × AF' },
@@ -116,7 +122,10 @@ function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedC
         cw_raw_nbr_af_c: { index: 9, label: 'CW Asli × NBR C × AF' },
         cw_adj_nbr_af_a: { index: 9, label: '(CW Asli × Adj CW) × NBR A × AF' },
         cw_adj_nbr_af_b: { index: 9, label: '(CW Asli × Adj CW) × NBR B × AF' },
-        cw_adj_nbr_af_c: { index: 9, label: '(CW Asli × Adj CW) × NBR C × AF' }
+        cw_adj_nbr_af_c: { index: 9, label: '(CW Asli × Adj CW) × NBR C × AF' },
+        cw_awal_nbr_af_a: { index: 9, label: 'CW Awal × NBR A × AF' },
+        cw_awal_nbr_af_b: { index: 9, label: 'CW Awal × NBR B × AF' },
+        cw_awal_nbr_af_c: { index: 9, label: 'CW Awal × NBR C × AF' }
       }
     },
     severityLabels: { 1: 'Dasar', 2: 'Madya', 3: 'Utama', 4: 'Paripurna' },
@@ -149,8 +158,9 @@ function loadAfMap() {
     const ptd = text(r[0]), drg = text(r[1]);
     if (!ptd || !drg) continue;
     map.set(`${ptd}:${drg}`, {
-      afTh6: text(r[2]) ? parseIndonesian(r[2]) : AF,
-      afTh10: text(r[3]) ? parseIndonesian(r[3]) : AF
+      cwAwal: text(r[2]) ? parseIndonesian(r[2]) : null,
+      afTh6: text(r[3]) ? parseIndonesian(r[3]) : AF,
+      afTh10: text(r[4]) ? parseIndonesian(r[4]) : AF
     });
   }
   return map;
@@ -166,8 +176,12 @@ function loadTariffMap(afMap) {
     const cwRaw = parseIndonesian(r[7]);
     const cwAdjusted = parseIndonesian(r[9]);
     const key = `${ptd}:${drg}`;
-    const af = afMap.get(key) || { afTh6: AF, afTh10: AF };
-    map.set(key, { cwRaw, cwAdj: cwRaw * cwAdjusted, ...af, afTagged: afMap.has(key) });
+    const af = afMap.get(key) || { afTh6: AF, afTh10: AF, cwAwal: cwRaw };
+    map.set(key, { ...af, cwRaw, cwAdj: cwRaw * cwAdjusted, cwAwal: Number.isFinite(af.cwAwal) ? af.cwAwal : cwRaw, hasTariff: true, afTagged: afMap.has(key) });
+  }
+  for (const [key, af] of afMap) {
+    if (map.has(key)) continue;
+    map.set(key, { ...af, cwRaw: 0, cwAdj: 0, cwAwal: Number.isFinite(af.cwAwal) ? af.cwAwal : 0, hasTariff: false, afTagged: true });
   }
   return map;
 }
@@ -246,6 +260,8 @@ async function processCsv(period, file, tariffMap, idrgService) {
         segment[13] += rawAf6;
         segment[14] += rawAf10;
         segment[15] += adjustedAf10;
+        segment[16] += cases * tariff.cwAwal * af6;
+        segment[17] += cases * tariff.cwAwal * af10;
         segment[9] += adjustedAf6 * NBR.A[nbrType];
       }
     }
