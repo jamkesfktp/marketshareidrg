@@ -10,7 +10,7 @@ import csv, glob, json, os, sys, datetime
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(ROOT, "okt2026")
+SRC = os.path.join(ROOT, "okt2026", "NEW")
 OUT = os.path.join(ROOT, "js", "piloting-data.js")
 
 LEVEL = {"Dasar": 1, "Madya": 2, "Utama": 3, "Paripurna": 4}
@@ -106,7 +106,7 @@ def main():
                         svc = "Infeksi dan Parasit"
                     else:
                         svc = "Infeksi dan Parasit"
-                lvl = LEVEL.get(r["klaim_kompetensi"].strip())
+                lvl = LEVEL.get((r.get("klaim_kompetensi_adj") or r.get("klaim_kompetensi") or "").strip())
                 if lvl is None:
                     lvl = 1
                     defaulted_dasar[locus] += n
@@ -156,6 +156,8 @@ def main():
     out = {
         "meta": {
             "generatedAt": datetime.datetime.now().isoformat(timespec="seconds"),
+            "sourceDir": "okt2026/NEW",
+            "claimCompCol": "klaim_kompetensi_adj",
             "source": [os.path.basename(f) for f in files],
             "period": "15 Okt 2025 - 14 Okt 2026",
             "tariffIdrg": "iDRG 1363 dengan AF (dampak 8,8%)",

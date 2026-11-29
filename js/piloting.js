@@ -10,6 +10,7 @@
   const MATRIX_ROWS = 15;
   const MARKET_SHARE_ROWS = 14;
   const SIMULASI_ROWS = 12;
+  const REKAP_LAYANAN_ROWS = 12;
   const REKAP_KOMP_ROWS = 12;
   const DETAIL_FIRST_ROWS = 16;
   const DETAIL_NEXT_ROWS = 26;
@@ -25,6 +26,7 @@
   let R = null; // hasil computeAll aktif
   let W = null; // cache perbandingan baseline + what-if
   let VIEWS = [];
+  let navNeedsRender = true;
 
   // ---------- format ----------
   const nf0 = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
@@ -71,24 +73,33 @@
   }
 
   function buildViews() {
+    navNeedsRender = true;
     if (state.mode === "exec") {
-      const grp = "Paparan Pimpinan (10 Slide)";
+      const grp = "Paparan Pimpinan (14 Slide)";
       VIEWS = [
-        { id: "exec-cover", group: grp, label: "1. Peta & Ringkasan 4 Lokus", render: renderExecCover },
-        { id: "exec-agregat", group: grp, label: "2. Rekap Simulasi RBKP 4 Lokus", render: renderExecAgregat },
-        { id: "exec-skema", group: grp, label: "3. Skema Simulasi RBKP 2 Arah", render: renderExecSkema },
+        { id: "exec-cover", group: grp, label: "1. Peta Regional 4 Lokus Piloting", render: renderExecCover },
       ];
+      const layananPages = Math.max(1, Math.ceil(D.services.length / REKAP_LAYANAN_ROWS));
+      for (let p = 0; p < layananPages; p++) VIEWS.push({ id: `exec-kasus-layanan-${p + 1}`, group: grp, label: `2. Kasus Regional per Layanan (${p + 1}/${layananPages})`, render: () => renderRekapLayanan(p, layananPages) });
+      const kompetensiPages = Math.max(1, Math.ceil(D.services.length / REKAP_KOMP_ROWS));
+      for (let p = 0; p < kompetensiPages; p++) VIEWS.push({ id: `exec-kompetensi-${p + 1}`, group: grp, label: `4. Komposisi Kompetensi 4 Lokus (${p + 1}/${kompetensiPages})`, render: () => renderRekapKomposisi(p, kompetensiPages) });
+      VIEWS.push({ id: "exec-agregat", group: grp, label: "6. Rekap Simulasi RBKP 4 Lokus", render: renderExecAgregat });
+      VIEWS.push({ id: "exec-skema", group: grp, label: "7. Skema Simulasi RBKP 2 Arah", render: renderExecSkema });
       R.loci.forEach((r, idx) => {
-        VIEWS.push({ id: `exec-${r.locus.id}`, group: grp, label: `${idx + 4}. Scorecard: ${r.locus.label}`, render: () => renderExecLocus(r) });
+        VIEWS.push({ id: `exec-${r.locus.id}`, group: grp, label: `${idx + 8}. Scorecard: ${r.locus.label}`, render: () => renderExecLocus(r) });
       });
-      VIEWS.push({ id: "exec-sorotan", group: grp, label: "8. Gap Kompetensi & RS Kunci", render: renderExecSorotan });
-      VIEWS.push({ id: "exec-pemisahan", group: grp, label: "9. Dampak RI/RJ & Kepemilikan", render: renderExecPemisahan });
-      VIEWS.push({ id: "exec-whatif", group: grp, label: "10. Simulasi What-If RS Rujukan", render: renderExecWhatIf });
+      VIEWS.push({ id: "exec-sorotan", group: grp, label: "12. Gap Kompetensi & RS Kunci", render: renderExecSorotan });
+      VIEWS.push({ id: "exec-pemisahan", group: grp, label: "13. Dampak RI/RJ & Kepemilikan", render: renderExecPemisahan });
+      VIEWS.push({ id: "exec-whatif", group: grp, label: "14. Simulasi What-If RS Rujukan", render: renderExecWhatIf });
       if (!VIEWS.find((v) => v.id === state.view)) state.view = "exec-cover";
       return;
     }
 
     VIEWS = [{ id: "cover", group: "Ringkasan", label: "Peta 4 Lokus Piloting", render: renderCover }];
+    const layananPages = Math.max(1, Math.ceil(D.services.length / REKAP_LAYANAN_ROWS));
+    for (let p = 0; p < layananPages; p++) VIEWS.push({ id: `kasus-layanan-${p + 1}`, group: "Ringkasan", label: `Kasus Regional per Layanan 4 Lokus (${p + 1}/${layananPages})`, render: () => renderRekapLayanan(p, layananPages) });
+    const rekapKomposisiPages = Math.max(1, Math.ceil(D.services.length / REKAP_KOMP_ROWS));
+    for (let p = 0; p < rekapKomposisiPages; p++) VIEWS.push({ id: `rekap-komposisi-${p + 1}`, group: "Ringkasan", label: `Rekap Komposisi Kompetensi 4 Lokus (${p + 1}/${rekapKomposisiPages})`, render: () => renderRekapKomposisi(p, rekapKomposisiPages) });
     VIEWS.push({ id: "rekap", group: "Ringkasan", label: "Rekap Simulasi RBKP 4 Lokus", render: renderRekap });
     R.loci.forEach((r) => {
       const g = r.locus.label;
@@ -111,8 +122,6 @@
       VIEWS.push({ id: `${id}-whatif`, group: g, label: "Simulasi What-If RS Rujukan", render: () => renderLocusWhatIf(r) });
       VIEWS.push({ id: `${id}-kesimpulan`, group: g, label: "Kesimpulan Eksisting vs Pasca RBKP", render: () => renderKesimpulan(r) });
     });
-    const rekapKomposisiPages = Math.max(1, Math.ceil(D.services.length / REKAP_KOMP_ROWS));
-    for (let p = 0; p < rekapKomposisiPages; p++) VIEWS.push({ id: `rekap-komposisi-${p + 1}`, group: "Rekap", label: `Rekap Komposisi Kompetensi 4 Lokus (${p + 1}/${rekapKomposisiPages})`, render: () => renderRekapKomposisi(p, rekapKomposisiPages) });
     if (!VIEWS.find((v) => v.id === state.view)) state.view = "cover";
   }
 
@@ -131,13 +140,13 @@
   const unmappedNote = (r) => {
     const notes = [];
     if (r.locus.defaultedDasar) notes.push(`${fN(r.locus.defaultedDasar)} kasus tanpa mapping kompetensi awal diklasifikasikan sebagai Dasar`);
-    if (r.defaultedFaskesCases) notes.push(`kompetensi RS kosong pada ${fN(r.defaultedFaskesCases)} kasus layanan di-default ke Dasar`);
     return notes.length ? `*${notes.join("; ")}. ` : "";
   };
   const tarifNote = `Spending INA-CBG = total tarif INA-CBG; spending iDRG = ${TARIF_IDRG}.`;
 
   // ---------- map ----------
   let svgCache = null;
+  const mapSvgCache = new Map();
   async function getSvg() {
     if (!svgCache) svgCache = await fetch("assets/indonesia.svg").then((r) => r.text());
     return svgCache;
@@ -147,6 +156,13 @@
 
   async function drawMap(box) {
     const mode = box.dataset.map;
+    const aspect = Math.round((box.clientWidth / (box.clientHeight || 1)) * 100) / 100;
+    const cacheKey = `${mode}:${aspect}`;
+    const cachedSvg = mapSvgCache.get(cacheKey);
+    if (cachedSvg) {
+      box.replaceChildren(cachedSvg.cloneNode(true));
+      return;
+    }
     const text = await getSvg();
     box.insertAdjacentHTML("afterbegin", text.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>/g, ""));
     const svg = box.querySelector("svg");
@@ -177,6 +193,7 @@
         const t2 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 42, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "#334155", "font-family": "Arial" });
         t2.textContent = `${r.hospitals.length} RS · ${fN(r.totals.cases)} kasus`;
       });
+      mapSvgCache.set(cacheKey, svg.cloneNode(true));
       return;
     }
     const r = R.byId[mode];
@@ -199,6 +216,7 @@
     });
     const lbl = mk("text", { x: cx, y: cy - 36, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: "#0f766e", "font-family": "Arial", stroke: "#fff", "stroke-width": 2.2, "paint-order": "stroke" });
     lbl.textContent = l.label.toUpperCase();
+    mapSvgCache.set(cacheKey, svg.cloneNode(true));
   }
   function mapsIn(root) { return Promise.all([...root.querySelectorAll(".map-box[data-map]")].map((b) => drawMap(b).catch((e) => console.error(e)))); }
 
@@ -327,10 +345,50 @@
     return frame("Kasus Regional per 24 Layanan", r.locus.label, body, unmappedNote(r) + "Nilai rupiah dalam miliar (M). " + tarifNote);
   }
 
+  function getRekapLayananRows() {
+    return D.services.map((name, si) => {
+      const byLocus = R.loci.map((r) => r.services[si]);
+      const cases = byLocus.reduce((n, s) => n + s.total.cases, 0);
+      const levels = [null, 1, 2, 3, 4].map((l) => l === null ? 0 : byLocus.reduce((n, s) => n + s.lv[l].cases, 0));
+      const ina = byLocus.reduce((n, s) => n + s.total.ina, 0);
+      const idrg = byLocus.reduce((n, s) => n + s.total.idrg, 0);
+      return { name, byLocus, cases, levels, ina, idrg };
+    }).sort((a, b) => b.cases - a.cases);
+  }
+
+  function renderRekapLayanan(page = 0, pages = 1) {
+    const rows = getRekapLayananRows();
+    const shownRows = rows.slice(page * REKAP_LAYANAN_ROWS, (page + 1) * REKAP_LAYANAN_ROWS);
+    const totals = rows.reduce((a, x) => {
+      a.cases += x.cases; a.ina += x.ina; a.idrg += x.idrg;
+      [1, 2, 3, 4].forEach((l) => { a.levels[l] += x.levels[l]; });
+      x.byLocus.forEach((s, i) => { a.byLocus[i] += s.total.cases; });
+      return a;
+    }, { cases: 0, ina: 0, idrg: 0, levels: [0, 0, 0, 0, 0], byLocus: R.loci.map(() => 0) });
+    const body = `
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
+        <div class="kpi teal"><div class="k-lbl">Total Kasus 24 Layanan</div><div class="k-val">${fN(totals.cases)}</div><div class="k-sub">Agregasi 4 lokus piloting</div></div>
+        <div class="kpi blue"><div class="k-lbl">INA-CBG Eksisting</div><div class="k-val">${fRp(totals.ina)}</div><div class="k-sub">Baseline spending</div></div>
+        <div class="kpi green"><div class="k-lbl">iDRG Eksisting</div><div class="k-val">${fRp(totals.idrg)}</div><div class="k-sub">Sebelum simulasi RBKP</div></div>
+        <div class="kpi violet"><div class="k-lbl">Lokus &amp; Layanan</div><div class="k-val">4 · ${rows.length}</div><div class="k-sub">${fN(R.rsCount)} RS aktif</div></div>
+      </div>
+      <div class="sec-title">Kasus dan Spending Regional per Layanan — 4 Lokus Piloting · Hal. ${page + 1}/${pages}</div>
+      <table class="pt compact" style="font-size:10.5px;table-layout:fixed;">
+        <tr><th rowspan="2" style="width:28px;">No</th><th rowspan="2" style="width:170px;">Layanan</th><th colspan="4">Kasus menurut Tingkat Kompetensi</th><th colspan="4">Kasus per Lokus</th><th rowspan="2">Total Kasus<br>4 Lokus</th><th rowspan="2">Porsi<br>Kasus</th><th rowspan="2">INA-CBG<br>(M)</th><th rowspan="2">iDRG<br>(M)</th><th rowspan="2">Selisih<br>%</th></tr>
+        <tr><th>Dasar</th><th>Madya</th><th>Utama</th><th>Paripurna</th>${R.loci.map((r) => `<th>${esc(r.locus.label)}</th>`).join("")}</tr>
+        ${shownRows.map((x, i) => {
+          const dl = delta(x.ina, x.idrg, 1);
+          return `<tr><td class="c">${page * REKAP_LAYANAN_ROWS + i + 1}</td><td><b>${esc(x.name)}</b></td>${[1, 2, 3, 4].map((l) => `<td class="r">${fN(x.levels[l])}</td>`).join("")}${x.byLocus.map((s) => `<td class="r">${fN(s.total.cases)}</td>`).join("")}<td class="r"><b>${fN(x.cases)}</b></td><td class="r">${fP(ratio(x.cases, totals.cases), 1)}</td><td class="r">${fM(x.ina)}</td><td class="r">${fM(x.idrg)}</td><td class="r ${dl.cls}">${dl.txt}</td></tr>`;
+        }).join("")}
+        ${page === pages - 1 ? `<tr class="total"><td></td><td>TOTAL 4 LOKUS</td>${[1, 2, 3, 4].map((l) => `<td class="r">${fN(totals.levels[l])}</td>`).join("")}${totals.byLocus.map((n) => `<td class="r">${fN(n)}</td>`).join("")}<td class="r">${fN(totals.cases)}</td><td class="r">100,00%</td><td class="r">${fM(totals.ina)}</td><td class="r">${fM(totals.idrg)}</td><td class="r">${delta(totals.ina, totals.idrg, 1).txt}</td></tr>` : ""}
+      </table>`;
+    return frame(`Kasus Regional per Layanan 4 Lokus · Hal. ${page + 1}/${pages}`, "", body, `Rincian kasus menurut tingkat kompetensi: Dasar, Madya, Utama, dan Paripurna; dibagi per lokus dan total 4 lokus. Kasus dikelompokkan pada 24 layanan terpetakan di data uji coba okt2026. Nilai spending dalam miliar rupiah. ${tarifNote}`);
+  }
+
   function renderKomposisi(r) {
     const svcs = [...r.services].sort((a, b) => b.total.cases - a.total.cases);
     const body = `
-      <div class="legend"><span><i class="lv4"></i>P = Paripurna</span><span><i class="lv3"></i>U = Utama</span><span><i class="lv2"></i>M = Madya</span><span><i class="lv1"></i>D = Dasar</span><span><i class="lv0"></i>TK = Tidak Kompeten</span><span class="muted">Kompetensi kosong pada layanan yang memiliki klaim otomatis dianggap Dasar; jumlah RS dihitung dari RS yang memiliki klaim layanan.</span></div>
+      <div class="legend"><span><i class="lv4"></i>P = Paripurna</span><span><i class="lv3"></i>U = Utama</span><span><i class="lv2"></i>M = Madya</span><span><i class="lv1"></i>D = Dasar</span><span><i class="lv0"></i>TK = Tidak Kompeten</span><span class="muted">Kompetensi RS (faskes_kompetensi) kosong dianggap Tidak Kompeten (TK); jumlah RS dihitung dari RS yang memiliki klaim layanan.</span></div>
       <table class="pt compact" style="font-size:12.5px;">
         <tr><th style="width:30px;">No</th><th>Layanan</th><th>Total Kasus</th><th>RS Paripurna</th><th>RS Utama</th><th>RS Madya</th><th>RS Dasar</th><th>RS TK</th><th>Tertinggi di Lokus</th><th>RS dengan Kompetensi Tertinggi</th></tr>
         ${svcs.map((s, i) => {
@@ -1445,18 +1503,24 @@
   // ---------- navigation ----------
   function renderNav() {
     const nav = document.getElementById("pilotNav");
-    const groups = [];
-    VIEWS.forEach((v, i) => {
-      let g = groups.find((x) => x.name === v.group);
-      if (!g) groups.push((g = { name: v.group, items: [] }));
-      g.items.push({ ...v, i });
+    if (navNeedsRender) {
+      const groups = [];
+      VIEWS.forEach((v, i) => {
+        let g = groups.find((x) => x.name === v.group);
+        if (!g) groups.push((g = { name: v.group, items: [] }));
+        g.items.push({ ...v, i });
+      });
+      const activeGroup = VIEWS.find((v) => v.id === state.view)?.group;
+      nav.innerHTML = groups.map((g) => `<div class="nav-group ${g.name === activeGroup || g.items.length === 1 ? "" : "collapsed"}">
+        <div class="nav-group-title"><span>${esc(g.name)}</span><span class="chev">▾</span></div>
+        <div class="nav-items">${g.items.map((v) => `<button type="button" class="nav-btn" data-view="${v.id}"><span class="num">${v.i + 1}</span>${esc(v.label)}</button>`).join("")}</div></div>`).join("");
+      navNeedsRender = false;
+    }
+    const active = VIEWS.find((v) => v.id === state.view);
+    nav.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
+    nav.querySelectorAll(".nav-group").forEach((g) => {
+      if (active && g.querySelector(`[data-view="${active.id}"]`)) g.classList.remove("collapsed");
     });
-    const activeGroup = VIEWS.find((v) => v.id === state.view)?.group;
-    nav.innerHTML = groups.map((g) => `<div class="nav-group ${g.name === activeGroup || g.items.length === 1 ? "" : "collapsed"}">
-      <div class="nav-group-title"><span>${esc(g.name)}</span><span class="chev">▾</span></div>
-      <div class="nav-items">${g.items.map((v) => `<button type="button" class="nav-btn ${v.id === state.view ? "active" : ""}" data-view="${v.id}"><span class="num">${v.i + 1}</span>${esc(v.label)}</button>`).join("")}</div></div>`).join("");
-    nav.querySelectorAll(".nav-group-title").forEach((t) => t.addEventListener("click", () => t.parentElement.classList.toggle("collapsed")));
-    nav.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
   }
 
   function fit() {
@@ -1629,13 +1693,13 @@
     };
 
     addSheet("Metodologi", [
-      { Item: "Sumber data", Keterangan: `Folder okt2026: ${D.meta.source.join("; ")}` },
+      { Item: "Sumber data", Keterangan: `Folder okt2026/NEW: ${D.meta.source.join("; ")}` },
       { Item: "Periode", Keterangan: PERIOD },
       { Item: "Lokus", Keterangan: D.loci.map((l) => l.label).join(", ") },
       { Item: "Spending INA-CBG", Keterangan: "Kolom total_tarif_inacbg" },
       { Item: "Spending iDRG", Keterangan: `Kolom idrg_total_tarif_1363_dengan_af (${TARIF_IDRG})` },
       { Item: "24 layanan", Keterangan: "Kolom kelompok_icd" },
-      { Item: "Tingkat klaim", Keterangan: "Kolom klaim_kompetensi (Dasar, Madya, Utama, Paripurna)" },
+      { Item: "Tingkat klaim", Keterangan: "Kolom klaim_kompetensi_adj (Dasar, Madya, Utama, Paripurna)" },
       { Item: "Kompetensi RS", Keterangan: "Kolom faskes_kompetensi per RS per layanan; kosong dianggap Tidak Kompeten" },
       { Item: "Aturan strata RBKP", Keterangan: "RS melayani tingkat kompetensinya + maksimal 1 tingkat di bawahnya (Dasar->Dasar; Madya->Dasar+Madya; Utama->Madya+Utama; Paripurna->Utama+Paripurna)" },
       { Item: "Rujuk ke kompetensi lebih tinggi", Keterangan: "Kasus pada RS dengan kompetensi < tingkat klaim, dirujuk ke RS berhak di lokus" },
@@ -1947,6 +2011,12 @@
   // ---------- init ----------
   function init() {
     if (!D || !C) { document.getElementById("pilotBoot").textContent = "Data piloting tidak ditemukan. Jalankan python build_piloting_dataset.py"; return; }
+    document.getElementById("pilotNav").addEventListener("click", (e) => {
+      const title = e.target.closest(".nav-group-title");
+      if (title) { title.parentElement.classList.toggle("collapsed"); return; }
+      const button = e.target.closest(".nav-btn");
+      if (button) show(button.dataset.view);
+    });
     document.getElementById("modeExecBtn")?.addEventListener("click", () => setMode("exec"));
     document.getElementById("modeTechBtn")?.addEventListener("click", () => setMode("tech"));
     const scenSel = document.getElementById("scenarioSelect");

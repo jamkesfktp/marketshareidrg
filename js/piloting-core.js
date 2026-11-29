@@ -62,7 +62,7 @@
       const ov = compOverrides[h.code];
       if (ov && ov[si] !== undefined) return ov[si];
       const original = h.comp?.[si];
-      return (original === null || original === undefined) && claimedServices.has(si) ? 1 : original;
+      return (original === null || original === undefined) && claimedServices.has(si) ? 0 : original;
     };
     const hospitals = data.hospitals.filter((h) => h.locus === locusId).map((h) => {
       const total = z(), ri = z(), rj = z();
@@ -83,8 +83,7 @@
       const all = addM(addM(z(), total), unmapped);
       const claimedServices = new Set(h.rows.map(([si]) => si));
       const compEff = Array.from({ length: S }, (_, si) => getComp(h, si, claimedServices));
-      const defaultedFaskesCases = h.comp.reduce((n, comp, si) =>
-        (comp === null || comp === undefined) && claimedServices.has(si) ? n + svc[si].total.cases : n, 0);
+      const defaultedFaskesCases = 0;
       const maxComp = Math.max(0, ...compEff.map((c) => c ?? 0));
       return {
         ...h, comp: compEff, compOriginal: h.comp, compEff, total, all, ri, rj, svc, unmappedM: unmapped, maxComp, defaultedFaskesCases,
