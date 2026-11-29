@@ -248,7 +248,7 @@
         <div style="display:flex;flex-direction:column;gap:10px;min-height:0;">
           <div class="map-box" data-map="all" style="flex:1;"></div>
           <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
-            <div class="kpi teal"><div class="k-lbl">RS aktif 4 lokus</div><div class="k-val">${fN(R.rsCount)}</div><div class="k-sub">RS & klinik utama penagih klaim</div></div>
+            <div class="kpi teal"><div class="k-lbl">RS aktif 4 lokus</div><div class="k-val">${fN(R.rsCount)}</div><div class="k-sub">RS</div></div>
             <div class="kpi"><div class="k-lbl">Total kasus</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">15 Okt 2025 – 14 Okt 2026</div></div>
             <div class="kpi orange"><div class="k-lbl">Spending INA-CBG</div><div class="k-val">${fRp(R.totals.ina)}</div><div class="k-sub">tarif INA-CBG eksisting</div></div>
             <div class="kpi blue"><div class="k-lbl">Spending iDRG</div><div class="k-val">${fRp(R.totals.idrg)}</div><div class="k-sub">${dl.txt} terhadap INA-CBG</div></div>
@@ -256,7 +256,7 @@
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">${cards}</div>
       </div>`;
-    return frame("Analisis Market Share Lokus Piloting iDRG", "", body, `Lokus: Kota Bandung, Kota Makassar, Kab. Muara Enim, Kab. Tulungagung. ${tarifNote}`);
+    return frame("Kasus Eksisting Lokus Piloting iDRG", "", body, `Lokus: Kota Bandung, Kota Makassar, Kab. Muara Enim, Kab. Tulungagung. ${tarifNote}`);
   }
 
   function renderProfil(r) {
