@@ -11003,12 +11003,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   });
   document.getElementById("tariffScenarioSelect")?.addEventListener("change", (e) => {
     const basis = document.getElementById("tariffBasisSelect")?.value || "adjusted";
-    updateActiveTariff(`cw_${basis}_nbr_af_${String(e.target.value).toLowerCase()}`);
+    const basisKey = basis === "raw" ? "raw" : "adj";
+    updateActiveTariff(`cw_${basisKey}_nbr_af_${String(e.target.value).toLowerCase()}`);
     renderAll();
   });
   document.getElementById("tariffBasisSelect")?.addEventListener("change", (e) => {
     const nbr = document.getElementById("tariffScenarioSelect")?.value || "A";
-    updateActiveTariff(`cw_${e.target.value}_nbr_af_${String(nbr).toLowerCase()}`);
+    const basisKey = e.target.value === "raw" ? "raw" : "adj";
+    updateActiveTariff(`cw_${basisKey}_nbr_af_${String(nbr).toLowerCase()}`);
     renderAll();
   });
   document.getElementById("tariffAfSelect")?.addEventListener("change", (e) => {
