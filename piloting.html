@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analisis Market Share Lokus Piloting iDRG</title>
+  <link rel="stylesheet" href="css/piloting.css?v=20261129-v2">
+</head>
+<body class="pilot-app">
+  <div class="boot" id="pilotBoot">Memuat data lokus piloting…</div>
+  <div class="pilot-shell">
+    <aside class="pilot-side">
+      <div class="pilot-brand">
+        <img src="img/logo-kemenkes.png" alt="Kemenkes">
+        <div><strong>Market Share Lokus Piloting</strong><span>Uji Coba iDRG · Okt 2025 – Okt 2026</span></div>
+      </div>
+      <nav id="pilotNav"></nav>
+      <div class="side-note" id="pilotSideNote"></div>
+    </aside>
+    <main class="pilot-main">
+      <div class="pilot-toolbar">
+        <button class="tb-btn ghost" id="sideToggleBtn" type="button" title="Tampilkan/sembunyikan menu kiri">☰</button>
+        <div class="tb-title" id="tbTitle">Lokus Piloting iDRG<small>okt2026 (4 lokus) · INA-CBG vs iDRG AF 8,8%</small></div>
+        <label class="tb-field" id="serviceField" hidden>Layanan
+          <select id="serviceSelect"></select>
+        </label>
+        <div class="toolbar-pager">
+          <button type="button" id="prevBtn" title="Slide sebelumnya">◀</button>
+          <span id="pagerLabel">1 / 1</span>
+          <button type="button" id="nextBtn" title="Slide berikutnya">▶</button>
+        </div>
+        <button class="tb-btn excel" id="btnExcel" type="button">⬇ Excel</button>
+        <button class="tb-btn pptx-one" id="btnPptxOne" type="button">⬡ PPTX Slide</button>
+        <button class="tb-btn pptx" id="btnPptxAll" type="button">⬡ PPTX Semua</button>
+        <a class="tb-btn back" href="index.html">← Utama</a>
+      </div>
+      <div class="pilot-stage" id="pilotStage">
+        <div class="stage-scaler" id="stageScaler"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    if (sessionStorage.getItem('simulator_logged_in') !== 'true') { window.location.replace('index.html'); }
+  </script>
+  <script src="js/xlsx.bundle.js"></script>
+  <script src="js/dom-to-pptx.bundle.js?v=20260928-preserve-row-height"></script>
+  <script src="js/pptxgen.bundle.js"></script>
+  <script src="js/piloting-data.js?v=20261129-v2"></script>
+  <script src="js/piloting-core.js?v=20261129-v4"></script>
+  <script src="js/piloting.js?v=20261129-v6"></script>
+</body>
+</html>

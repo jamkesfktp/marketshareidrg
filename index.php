@@ -49,6 +49,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
               <span>🏥</span> Group Muhammadiyah
             </button>
             <button id="idrgMapNavBtn" type="button" title="Buka Peta Reklasifikasi INA-CBG ke iDRG" style="margin-left:6px;background:linear-gradient(135deg,#0f766e,#d4c83f);color:white;border:none;border-radius:8px;padding:7px 13px;font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:5px;cursor:pointer;box-shadow:0 2px 4px rgba(15,118,110,.25);"><span>🧭</span> PETA iDRG</button>
+            <a id="pilotingNavBtn" href="piloting.html" title="Buka Analisis Market Share 4 Lokus Piloting (Data okt2026)" style="margin-left:6px;background:linear-gradient(135deg,#dc2626,#ea580c);color:white;border:none;border-radius:8px;padding:7px 13px;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:5px;cursor:pointer;text-decoration:none;box-shadow:0 2px 4px rgba(220,38,38,.25);white-space:nowrap;"><span>🎯</span> Lokus Piloting</a>
             <div class="custom-multi" style="position: relative; display: inline-block;">
               <button id="nationalMirroringNavBtn" type="button" title="Buka Data Mirroring Nasional iDRG (7 Slide)" style="margin-left: 6px; background: linear-gradient(135deg, #0d9488, #0284c7); color: white; border: none; border-radius: 8px; padding: 7px 13px; font-size: 11.5px; font-weight: 750; display: flex; align-items: center; gap: 5px; cursor: pointer; box-shadow: 0 2px 4px rgba(13, 148, 136, 0.25); transition: all 0.2s ease;">
                 <span>📊</span> Data Mirroring Nasional <span style="font-size: 9px; margin-left: 2px;">▼</span>
@@ -534,6 +535,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
     </div>
   </aside>
   <script src="js/data-loader.js?v=20261129-cw-awal-af"></script>
+  <script>sessionStorage.setItem('simulator_logged_in', 'true');</script>
 </body>
 </html>
 
