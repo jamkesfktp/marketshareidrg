@@ -42,6 +42,21 @@ KELOMPOK_IDRG_TO_ICD = {
     "keracunan": "Keracunan",
 }
 
+FORENSIK_MDC_TO_ICD = {
+    "15": "Jantung & Pembuluh darah",
+    "13": "THT",
+    "27": "Hematologi",
+    "14": "Paru & Pernapasan",
+    "12": "Mata",
+    "28": "Infeksi dan Parasit",
+    "30": "Trauma dan Multiple Trauma",
+    "16": "Pencernaan dan Hepatobiliar",
+    "22": "Uronefro/Ginjal",
+    "29": "Jiwa",
+    "19": "Kulit dan Kelamin",
+    "25": "Neonatus",
+}
+
 LOCI = {
     "KOTA BANDUNG": {"id": "bandung", "label": "Kota Bandung", "province": "JAWA BARAT", "svgGroup": "Jawa-Barat", "lat": -6.9175, "lng": 107.6191},
     "KOTA MAKASSAR": {"id": "makassar", "label": "Kota Makassar", "province": "SULAWESI SELATAN", "svgGroup": "Sulawesi-Selatan", "lat": -5.1477, "lng": 119.4327},
@@ -72,6 +87,8 @@ def main():
     services = set()
     rows = 0
     faskes_blank = 0
+    forensik_remapped = 0
+    forensik_csv_fk = {}               # kode -> max level 0..4 dari baris Forensik asli CSV
     defaulted_dasar = defaultdict(int)
 
     for f in files:
@@ -106,6 +123,13 @@ def main():
                         svc = "Infeksi dan Parasit"
                     else:
                         svc = "Infeksi dan Parasit"
+                is_forensik_remap = False
+                if svc == "Forensik Rehabilitas Medis":
+                    mdc = r.get("idrg_mdc", "").strip()
+                    if mdc in FORENSIK_MDC_TO_ICD:
+                        svc = FORENSIK_MDC_TO_ICD[mdc]
+                        is_forensik_remap = True
+                        forensik_remapped += n
                 lvl = LEVEL.get((r.get("klaim_kompetensi_adj") or r.get("klaim_kompetensi") or "").strip())
                 if lvl is None:
                     lvl = 1
@@ -117,7 +141,11 @@ def main():
                 if not fk_raw:
                     faskes_blank += n
                 fk = FASKES.get(fk_raw, 0)
-                faskes[(kode, svc)] = max(faskes.get((kode, svc), 0), fk)
+                if is_forensik_remap:
+                    forensik_csv_fk[kode] = max(forensik_csv_fk.get(kode, 0), fk)
+                    faskes.setdefault((kode, svc), 0)
+                else:
+                    faskes[(kode, svc)] = max(faskes.get((kode, svc), 0), fk)
                 c = cells[(kode, svc, lvl, ptd)]
                 c[0] += n; c[1] += ina; c[2] += idrg; c[3] += trs
                 code = r["idrg_code_1363"].strip()
@@ -125,6 +153,29 @@ def main():
                 d[0] += n; d[1] += ina; d[2] += idrg
                 drg_desc[code] = r["desc_idrg_1363"].strip()
 
+    # Lengkapi kompetensi RS untuk layanan Forensik (kasus 0 karena diremap) dari Excel Monitoring Kompetensi RS Online
+    xlsx_komp = os.path.join(ROOT, "RS Online - Monitoring Kompetensi dan olah tarikan 03 September 2026 (1).xlsx")
+    if os.path.exists(xlsx_komp):
+        import openpyxl
+        wb = openpyxl.load_workbook(xlsx_komp, read_only=True)
+        ws = wb["Monitoring"] if "Monitoring" in wb.sheetnames else wb[wb.sheetnames[0]]
+        row_iter = ws.iter_rows(values_only=True)
+        hdr = [str(c).strip() if c is not None else "" for c in next(row_iter)]
+        f_idx = next((i for i, h_name in enumerate(hdr) if h_name.lower().startswith("forensik")), None)
+        if f_idx is not None:
+            for row in row_iter:
+                if not row or row[0] is None:
+                    continue
+                code = str(int(row[0])) if isinstance(row[0], (int, float)) else str(row[0]).strip()
+                if code in hospitals:
+                    raw_val = (str(row[f_idx]).strip() if row[f_idx] is not None else "") or "Tidak Kompeten"
+                    faskes[(code, "Forensik")] = FASKES.get(raw_val, 0)
+        wb.close()
+    for kode_f, lv_f in forensik_csv_fk.items():
+        if (kode_f, "Forensik") not in faskes:
+            faskes[(kode_f, "Forensik")] = lv_f
+
+    services.add("Forensik")
     svc_list = sorted(services)
     svc_idx = {s: i for i, s in enumerate(svc_list)}
 
@@ -163,6 +214,7 @@ def main():
             "tariffIdrg": "iDRG 1363 dengan AF (dampak 8,8%)",
             "rows": rows,
             "faskesBlankCases": faskes_blank,
+            "forensikRemappedCases": forensik_remapped,
             "defaultedDasarCases": sum(defaulted_dasar.values()),
         },
         "levels": ["Tidak Kompeten", "Dasar", "Madya", "Utama", "Paripurna"],

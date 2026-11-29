@@ -32,7 +32,7 @@
   const OWNER_LABELS = { P: "Pemerintah", S: "Swasta" };
   const JENIS_GROUPS = ["RSU", "RS Khusus", "RSIA / RSB", "Klinik / Balai"];
   const WHATIF_SCENARIOS = {
-    baseline: "Aktual (okt2026)",
+    baseline: "Aktual",
     top_rs_top3: "What-If Tahap 1: Top 3 Layanan Gap RS Rujukan",
     top_rs_gap: "What-If Penuh: Semua Layanan Gap RS Rujukan",
   };
@@ -337,7 +337,7 @@
       };
     };
 
-    const strataSummary = [4, 3, 2, 1, 0].map((lv) => ({
+    const strataSummary = [1, 2, 3, 4, 0].map((lv) => ({
       level: lv,
       label: LEVEL_NAMES[lv],
       ...summarizeGroup(hospitals.filter((h) => h.maxComp === lv)),
