@@ -10,7 +10,7 @@ const INPUTS = {
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
 const NBR = { A: { RI: 8333041, RJ: 424629 }, B: { RI: 8037060, RJ: 461474 }, C: { RI: 8375163, RJ: 427145 } };
 const AF = 1;
-const VECTOR_LENGTH = 17;
+const VECTOR_LENGTH = 21;
 const ZERO = () => Array(VECTOR_LENGTH).fill(0);
 const add = (a, b) => { for (let i = 0; i < VECTOR_LENGTH; i++) a[i] = (a[i] || 0) + (b[i] || 0); };
 const text = value => String(value ?? '').trim();
@@ -77,8 +77,12 @@ function getIndices(headers) { return Object.fromEntries(headers.map((name, i) =
 function sumBasis(vector, cases, tariff, ptd) {
   if (!tariff) return false;
   const ri = ptd === '1';
-  vector[ri ? 13 : 14] += cases * tariff.cwRaw * AF;
-  vector[ri ? 15 : 16] += cases * tariff.cwAdj * AF;
+  const af6 = Number.isFinite(tariff.afTh6) ? tariff.afTh6 : AF;
+  const af10 = Number.isFinite(tariff.afTh10) ? tariff.afTh10 : AF;
+  vector[ri ? 13 : 14] += cases * tariff.cwRaw * af6;
+  vector[ri ? 15 : 16] += cases * tariff.cwRaw * af10;
+  vector[ri ? 17 : 18] += cases * tariff.cwAdj * af6;
+  vector[ri ? 19 : 20] += cases * tariff.cwAdj * af10;
   return true;
 }
 function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedCases, totalCases, malformedRows) {
@@ -104,7 +108,7 @@ function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedC
       defaultTargetCode: hospitals.has('3372015') ? '3372015' : hospitals.keys().next().value,
       hospitalCount: hospitals.size, sourceServiceCount: serviceSet.size,
       unmatchedTariffCases: Math.max(0, totalCases - matchedCases), matchedTariffCases: matchedCases,
-      totalCases, malformedRows, tariffFormula: 'CW Asli × NBR × AF (AF=1 sementara); (CW Asli × Adj CW) × NBR × AF (AF=1 sementara)', nbrScenarioDefaults: NBR,
+      totalCases, malformedRows, tariffFormula: 'CW Asli × NBR × AF TH 6%/10%; (CW Asli × Adj CW) × NBR × AF TH 6%/10%; AF=1 bila DRG tidak ditemukan', afFactorSource: 'data/af-factors.tsv', afFallback: 1, nbrScenarioDefaults: NBR,
       competencySource: sourceFile,
       tariffScenarios: {
         cw_raw_nbr_af_a: { index: 9, label: 'CW Asli × NBR A × AF' },
@@ -125,18 +129,33 @@ function initialRates(dataset) {
     for (const key of ['total', 'unclassified']) {
       const m = entity[key];
       if (Array.isArray(m) && m.length >= VECTOR_LENGTH) {
-        m[9] = m[15] * NBR.A.RI + m[16] * NBR.A.RJ;
+        m[9] = m[17] * NBR.A.RI + m[18] * NBR.A.RJ;
       }
     }
     if (entity.severity) for (const m of Object.values(entity.severity)) if (Array.isArray(m) && m.length >= VECTOR_LENGTH) {
-      m[9] = m[15] * NBR.A.RI + m[16] * NBR.A.RJ;
+      m[9] = m[17] * NBR.A.RI + m[18] * NBR.A.RJ;
     }
     if (entity.services) for (const s of Object.values(entity.services)) visit(s);
   };
   visit(dataset.regional);
   for (const h of dataset.hospitals) visit(h);
 }
-function loadTariffMap() {
+function loadAfMap() {
+  const lines = fs.readFileSync(path.join(__dirname, 'data', 'af-factors.tsv'), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+  const map = new Map();
+  for (const line of lines.slice(1)) {
+    const r = line.split('\t');
+    if (r.length < 4) continue;
+    const ptd = text(r[0]), drg = text(r[1]);
+    if (!ptd || !drg) continue;
+    map.set(`${ptd}:${drg}`, {
+      afTh6: text(r[2]) ? parseIndonesian(r[2]) : AF,
+      afTh10: text(r[3]) ? parseIndonesian(r[3]) : AF
+    });
+  }
+  return map;
+}
+function loadTariffMap(afMap) {
   const lines = fs.readFileSync(path.join(__dirname, 'data', 'spending-tariffs.tsv'), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
   const map = new Map();
   for (const line of lines.slice(1)) {
@@ -146,14 +165,16 @@ function loadTariffMap() {
     if (!ptd || !drg) continue;
     const cwRaw = parseIndonesian(r[7]);
     const cwAdjusted = parseIndonesian(r[9]);
-    map.set(`${ptd}:${drg}`, { cwRaw, cwAdj: cwRaw * cwAdjusted });
+    const key = `${ptd}:${drg}`;
+    const af = afMap.get(key) || { afTh6: AF, afTh10: AF };
+    map.set(key, { cwRaw, cwAdj: cwRaw * cwAdjusted, ...af, afTagged: afMap.has(key) });
   }
   return map;
 }
 async function processCsv(period, file, tariffMap, idrgService) {
   if (!fs.existsSync(file)) throw new Error(`Input tidak ditemukan: ${file}`);
   const hospitals = new Map(), services = new Set(), scatterServices = new Map(), idrgTariffs = new Map();
-  let header = null, indices = null, rows = 0, malformedRows = 0, totalCases = 0, matchedCases = 0, skipNoCode = 0;
+  let header = null, indices = null, rows = 0, malformedRows = 0, totalCases = 0, matchedCases = 0, afTaggedCases = 0, afFallbackCases = 0, skipNoCode = 0;
   const stream = fs.createReadStream(file, { encoding: 'utf8', highWaterMark: 1024 * 1024 });
   const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
   let pendingRecord = '';
@@ -175,6 +196,10 @@ async function processCsv(period, file, tariffMap, idrgService) {
     const svc = normalizedService(idrgService.get(drg) || get('kelompok_idrg') || get('kelompok_idrg'));
     if (!svc) { skipNoCode++; continue; }
     const tariff = tariffMap.get(`${ptd}:${drg}`);
+    if (tariff) {
+      if (tariff.afTagged) afTaggedCases += cases;
+      else afFallbackCases += cases;
+    }
     const vec = ZERO();
     vec[0] = cases;
     vec[1] = number(get('total_tarif_inacbg'));
@@ -204,18 +229,24 @@ async function processCsv(period, file, tariffMap, idrgService) {
       const scatterKey = [drg, ownership, hospitalClass, rawatClass, region].join('\u001f');
       let segment = byService.get(scatterKey);
       if (!segment) {
-        segment = [drg, description, ownership, hospitalClass, rawatClass, region, 0, 0, 0, 0, 0, 0, 0, 0];
+        segment = [drg, description, ownership, hospitalClass, rawatClass, region, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         byService.set(scatterKey, segment);
       }
       segment[6] += cases;
       segment[7] += number(get('total_tarif_inacbg'));
       if (tariff) {
         const nbrType = ptd === '1' ? 'RI' : 'RJ';
-        const rawBasis = cases * tariff.cwRaw * AF;
-        const adjustedBasis = cases * tariff.cwAdj * AF;
-        segment[11] += adjustedBasis;
-        segment[13] += rawBasis;
-        segment[9] += adjustedBasis * NBR.A[nbrType];
+        const af6 = Number.isFinite(tariff.afTh6) ? tariff.afTh6 : AF;
+        const af10 = Number.isFinite(tariff.afTh10) ? tariff.afTh10 : AF;
+        const rawAf6 = cases * tariff.cwRaw * af6;
+        const rawAf10 = cases * tariff.cwRaw * af10;
+        const adjustedAf6 = cases * tariff.cwAdj * af6;
+        const adjustedAf10 = cases * tariff.cwAdj * af10;
+        segment[11] += adjustedAf6;
+        segment[13] += rawAf6;
+        segment[14] += rawAf10;
+        segment[15] += adjustedAf10;
+        segment[9] += adjustedAf6 * NBR.A[nbrType];
       }
     }
     let h = hospitals.get(code);
@@ -243,10 +274,12 @@ async function processCsv(period, file, tariffMap, idrgService) {
   if (malformedRows > 0) throw new Error(`${path.basename(file)} memiliki ${malformedRows.toLocaleString('id-ID')} baris dengan jumlah kolom tidak sesuai (${header.length} kolom wajib); data tidak diterbitkan.`);
   const dataset = makeDataset(period, hospitals, services, rows, path.basename(file), matchedCases, totalCases, malformedRows);
   dataset.meta.skippedRows = skipNoCode;
+  dataset.meta.afTaggedCases = afTaggedCases;
+  dataset.meta.afFallbackCases = afFallbackCases;
   dataset.scatterServices = Object.fromEntries([...scatterServices].map(([service, groups]) => [service, [...groups.values()]]));
   dataset.idrgTariffs = Object.fromEntries(idrgTariffs);
   initialRates(dataset);
-  console.log(JSON.stringify({ period, source: path.basename(file), columns: header.length, rows, hospitals: hospitals.size, services: services.size, totalCases, matchedCases, malformedRows, skippedRows: skipNoCode }));
+  console.log(JSON.stringify({ period, source: path.basename(file), columns: header.length, rows, hospitals: hospitals.size, services: services.size, totalCases, matchedCases, afTaggedCases, afFallbackCases, malformedRows, skippedRows: skipNoCode }));
   return dataset;
 }
 async function main() {
@@ -255,7 +288,8 @@ async function main() {
   require('vm').runInNewContext(mapScript, sandbox, { timeout: 120000 });
   const idrgService = new Map();
   for (const [service, codes] of Object.entries(sandbox.window.idrgMapData.services || {})) for (const item of codes) idrgService.set(text(item.idrg), service);
-  const tariffMap = loadTariffMap();
+  const afMap = loadAfMap();
+  const tariffMap = loadTariffMap(afMap);
   const datasets = {};
   for (const period of ['jan_des', 'okt_oct']) datasets[period] = await processCsv(period, INPUTS[period], tariffMap, idrgService);
   const payload = JSON.stringify(datasets);

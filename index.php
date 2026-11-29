@@ -446,7 +446,11 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
           <option value="raw">CW Asli × NBR × AF</option>
           <option value="adjusted" selected>(CW Asli × Adj CW) × NBR × AF</option>
         </select>
-        <div id="tariffScenarioDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">AF sementara ditetapkan 1,00.</div>
+        <select id="tariffAfSelect" class="tariff-scenario-select" aria-label="Pilih kelompok AF" style="width: 100%; box-sizing: border-box; padding: 7px 10px; margin-top: 5px; border-radius: 8px; border: 1.5px solid #f59e0b; background: #ffffff; font-weight: 750; font-size: 11px; color: #0f172a; cursor: pointer; outline: none;">
+          <option value="th6" selected>AF TH 6%</option>
+          <option value="th10">AF TH 10%</option>
+        </select>
+        <div id="tariffScenarioDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">AF TH 6%/10% mengikuti tagging DRG; jika DRG tidak ditemukan, AF = 1,00.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;">
           <div style="padding:7px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:7px;">
             <b style="font-size:10px;color:#047857;">NBR A · acuan baru</b>
@@ -464,7 +468,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
             <label style="display:block;margin-top:4px;font-size:10px;color:#334155;">Rawat Jalan <input data-nbr-scenario="C" data-nbr-service="RJ" type="number" min="0" step="1" style="width:100%;box-sizing:border-box;margin-top:2px;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></label>
           </div>
         </div>
-        <div style="font-size:9.5px;color:#64748b;margin-top:5px;line-height:1.35;">Pilih NBR dan basis CW. AF sementara ditetapkan 1,00; Adj CW hanya dipakai pada pilihan basis kedua.</div>
+        <div style="font-size:9.5px;color:#64748b;margin-top:5px;line-height:1.35;">AF Tahun 6%/10% mengikuti nilai pada tagging per DRG. Bila DRG tidak ada di daftar, pengali AF otomatis 1,00.</div>
       </div>
 
       <!-- Pengaturan Skenario Simulasi Global -->
@@ -528,7 +532,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261129-nbr-af-cw-basis"></script>
+  <script src="js/data-loader.js?v=20261129-af-th6-th10"></script>
 </body>
 </html>
 

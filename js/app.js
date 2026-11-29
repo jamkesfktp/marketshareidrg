@@ -78,13 +78,13 @@
       index: 9,
       label: `Skenario ${nbr} · CW Asli × NBR ${nbr} × AF`,
       chip: `CW Asli × NBR ${nbr} × AF`,
-      desc: `Tarif per DRG = CW Asli × NBR ${nbr} × AF (sementara 1,00)`
+      desc: `Tarif per DRG = CW Asli × NBR ${nbr} × AF`
     };
     TARIFF_SCENARIOS[adjustedKey] = {
       index: 9,
       label: `Skenario ${nbr} · (CW Asli × Adj CW) × NBR ${nbr} × AF`,
       chip: `(CW Asli × Adj CW) × NBR ${nbr} × AF`,
-      desc: `Tarif per DRG = (CW Asli × Adj CW) × NBR ${nbr} × AF (sementara 1,00)`
+      desc: `Tarif per DRG = (CW Asli × Adj CW) × NBR ${nbr} × AF`
     };
   });
   const DEFAULT_TARIFF_BY_DATASET = { "okt_oct": "cw_adj_nbr_af_a", "jan_des": "cw_adj_nbr_af_a" };
@@ -93,6 +93,10 @@
     B: data.meta?.nbrScenarioDefaults?.B || { RI: 8037060, RJ: 461474 },
     C: data.meta?.nbrScenarioDefaults?.C || { RI: 8375163, RJ: 427145 }
   };
+  function loadAfScenario() {
+    try { return localStorage.getItem("marketShare.tariffAfScenario") === "th10" ? "th10" : "th6"; }
+    catch (_) { return "th6"; }
+  }
   function loadNBRValues() {
     try {
       const saved = JSON.parse(localStorage.getItem("marketShare.nbrScenarioValues") || "null");
@@ -106,12 +110,15 @@
     return Object.fromEntries(["A", "B", "C"].map(key => [key, { ...NBR_DEFAULTS[key] }]));
   }
   function recalculateTariffVector(vector) {
-    if (!Array.isArray(vector) || vector.length < 15) return;
+    if (!Array.isArray(vector) || vector.length < 21) return;
     const scenarioKey = state.activeTariffScenario || DEFAULT_TARIFF_BY_DATASET[activeDatasetKey];
     const nbr = scenarioKey.slice(-1).toUpperCase();
     const rawBasis = scenarioKey.startsWith("cw_raw_");
-    const riBasis = vector[rawBasis ? 13 : 15] || 0;
-    const rjBasis = vector[rawBasis ? 14 : 16] || 0;
+    const af10 = state.activeTariffAF === "th10";
+    const riIndex = rawBasis ? (af10 ? 15 : 13) : (af10 ? 19 : 17);
+    const rjIndex = riIndex + 1;
+    const riBasis = vector[riIndex] || 0;
+    const rjBasis = vector[rjIndex] || 0;
     vector[9] = riBasis * state.nbrValues[nbr].RI + rjBasis * state.nbrValues[nbr].RJ;
   }
   function recalculateTariffEntity(entity) {
@@ -132,7 +139,10 @@
         const type = ptd === "1" ? "RI" : "RJ";
         const scenarioKey = state.activeTariffScenario || DEFAULT_TARIFF_BY_DATASET[activeDatasetKey];
         const nbr = scenarioKey.slice(-1).toUpperCase();
-        const basis = Number(segment[scenarioKey.startsWith("cw_raw_") ? 13 : 11]) || 0;
+        const rawBasis = scenarioKey.startsWith("cw_raw_");
+        const af10 = state.activeTariffAF === "th10";
+        const basisIndex = rawBasis ? (af10 ? 14 : 13) : (af10 ? 15 : 11);
+        const basis = Number(segment[basisIndex]) || 0;
         segment[9] = basis * state.nbrValues[nbr][type];
       }));
     });
@@ -147,10 +157,11 @@
     REVENUE = sc.index;
 
     const labelEl = document.getElementById("activeTariffLabel");
-    if (labelEl) labelEl.textContent = sc.chip;
+    const afLabel = state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%";
+    if (labelEl) labelEl.textContent = `${sc.chip} · ${afLabel}`;
 
     const descEl = document.getElementById("tariffScenarioDesc");
-    if (descEl) descEl.textContent = sc.desc;
+    if (descEl) descEl.textContent = `${sc.desc}; memakai ${afLabel} sesuai DRG. Jika DRG tidak ditemukan, AF = 1,00.`;
 
     recalculateAllTariffs();
 
@@ -164,6 +175,8 @@
       const basis = resolvedKey.startsWith("cw_raw_") ? "raw" : "adjusted";
       if (basisEl.value !== basis) basisEl.value = basis;
     }
+    const afEl = document.getElementById("tariffAfSelect");
+    if (afEl && afEl.value !== state.activeTariffAF) afEl.value = state.activeTariffAF;
   }
 
   function updateDatasetPeriodBadges() {
@@ -258,6 +271,7 @@
     targetCodes: defaultTarget ? [defaultTarget] : [],
     activeSlide: 0,
     activeTariffScenario: DEFAULT_TARIFF_BY_DATASET[activeDatasetKey],
+    activeTariffAF: loadAfScenario(),
     nbrValues: loadNBRValues(),
     selectedService: data.services.includes("JIWA") ? "JIWA" : data.services[0],
     selectedSeverity: 4,
@@ -302,7 +316,7 @@
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 
-  const VECTOR_LENGTH = 17;
+  const VECTOR_LENGTH = 21;
   const createZeroMetric = () => Array(VECTOR_LENGTH).fill(0);
 
   function addVectors(target, source) {
@@ -2014,7 +2028,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     container.querySelector("#upgradeExcelBtn")?.addEventListener("click", () => {
       if (!window.CompetencyUpgradeExcel || !window.XLSX) return alert("Modul kertas kerja Excel belum tersedia.");
       const datasetLabel = DATASET_PERIODS[activeDatasetKey]?.label || activeDatasetKey;
-      const tariffLabel = TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario;
+      const tariffLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
       const provinceFilters = [...document.querySelectorAll("#provDropdown input:checked")].map((input) => input.value);
       const cityFilters = [...document.querySelectorAll("#cityDropdown input:checked")].map((input) => input.value);
       const filterDesc = [provinceFilters.length ? `Provinsi: ${provinceFilters.join(", ")}` : "Semua provinsi", cityFilters.length ? `Kab/Kota: ${cityFilters.join(", ")}` : "Semua kab/kota"].join("; ");
@@ -2303,7 +2317,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           baselineIna,
           baselineIdrg,
           datasetLabel: DATASET_PERIODS[activeDatasetKey]?.label || activeDatasetKey,
-          tariffLabel: TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario,
+          tariffLabel: `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`,
           filterDescription: filters,
           sourceRelationLabel,
           competitionNote: competitionFootnote(service, targetComp, levelData, overrides)
@@ -2359,7 +2373,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const matchesSegment = (segment) => (ui.ownership === "ALL" || segment[2] === ui.ownership) && (ui.hospitalClass === "ALL" || segment[3] === ui.hospitalClass) && (ui.rawatClass === "ALL" || segment[4] === ui.rawatClass) && (ui.region === "ALL" || segment[5] === ui.region);
     // The active scenario is recalculated into slot 9 for every scatter segment.
     const scenarioMetricIndex = 9;
-    const scatterScenarioLabel = TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "(CW Asli × Adj CW) × NBR A × AF";
+    const scatterScenarioLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "(CW Asli × Adj CW) × NBR A × AF"} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
     const selectedServices = ui.service === "ALL" ? services : [ui.service];
     const aggregate = new Map();
     selectedServices.forEach((service) => (scatterSource.scatterServices[service] || []).forEach((segment) => {
@@ -10997,6 +11011,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     updateActiveTariff(`cw_${e.target.value}_nbr_af_${String(nbr).toLowerCase()}`);
     renderAll();
   });
+  document.getElementById("tariffAfSelect")?.addEventListener("change", (e) => {
+    state.activeTariffAF = e.target.value === "th10" ? "th10" : "th6";
+    try { localStorage.setItem("marketShare.tariffAfScenario", state.activeTariffAF); } catch (_) { /* The current page still uses the changed AF option. */ }
+    updateActiveTariff(state.activeTariffScenario);
+    renderAll();
+  });
   document.querySelectorAll("[data-nbr-scenario][data-nbr-service]").forEach(input => {
     input.value = state.nbrValues[input.dataset.nbrScenario]?.[input.dataset.nbrService] ?? "";
     input.addEventListener("change", () => {
@@ -11204,12 +11224,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     const tariffKey = state.activeTariffScenario || "1363_full";
     const TARIFF_LABELS = {
-      "cw_raw_nbr_af_a": "CW Asli × NBR A × AF (1,00)",
-      "cw_raw_nbr_af_b": "CW Asli × NBR B × AF (1,00)",
-      "cw_raw_nbr_af_c": "CW Asli × NBR C × AF (1,00)",
-      "cw_adj_nbr_af_a": "(CW Asli × Adj CW) × NBR A × AF (1,00)",
-      "cw_adj_nbr_af_b": "(CW Asli × Adj CW) × NBR B × AF (1,00)",
-      "cw_adj_nbr_af_c": "(CW Asli × Adj CW) × NBR C × AF (1,00)",
+      "cw_raw_nbr_af_a": "CW Asli × NBR A × AF",
+      "cw_raw_nbr_af_b": "CW Asli × NBR B × AF",
+      "cw_raw_nbr_af_c": "CW Asli × NBR C × AF",
+      "cw_adj_nbr_af_a": "(CW Asli × Adj CW) × NBR A × AF",
+      "cw_adj_nbr_af_b": "(CW Asli × Adj CW) × NBR B × AF",
+      "cw_adj_nbr_af_c": "(CW Asli × Adj CW) × NBR C × AF",
       "1370_full": "iDRG 1370 - AF + AFreg + AFkep",
       "1370_afreg": "iDRG 1370 - AF + AFreg",
       "1370_af": "iDRG 1370 - AF Saja",
@@ -11222,7 +11242,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       "cw_nbr_new": "CW × NBR Baru",
       "cw_nbr_old": "CW × NBR Lama",
     };
-    const tariffLabel = TARIFF_LABELS[tariffKey] || tariffKey;
+    const tariffLabel = `${TARIFF_LABELS[tariffKey] || tariffKey} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
 
     const datasetKey = (typeof activeDatasetKey !== "undefined" ? activeDatasetKey : "okt_oct");
     const DATASET_LABELS = { "okt_oct": "Data 15 Okt 2025 - 15 Okt 2026", "jan_des": "Data Tahun 2025 (Jan - Des)" };
