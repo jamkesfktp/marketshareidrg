@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Analisis Market Share Lokus Piloting iDRG</title>
-  <link rel="stylesheet" href="css/piloting.css?v=20261129-v14">
+  <link rel="stylesheet" href="css/piloting.css?v=20261129-v25">
 </head>
 <body class="pilot-app">
   <div class="boot" id="pilotBoot">Memuat data lokus piloting…</div>
@@ -14,13 +14,14 @@
       <div class="pilot-brand">
         <img src="img/logo-kemenkes.png" alt="Kemenkes">
         <div><strong>Market Share Lokus Piloting</strong><span>Uji Coba iDRG · Okt 2025 – Okt 2026</span></div>
+        <button type="button" class="side-close-btn" id="sideCloseBtn" title="Tutup sidebar (tombol [)">◀</button>
       </div>
       <nav id="pilotNav"></nav>
       <div class="side-note" id="pilotSideNote"></div>
     </aside>
     <main class="pilot-main">
       <div class="pilot-toolbar">
-        <button class="tb-btn ghost" id="sideToggleBtn" type="button" title="Tampilkan/sembunyikan menu kiri">☰</button>
+        <button class="tb-btn ghost" id="sideToggleBtn" type="button" title="Tampilkan/sembunyikan menu kiri (tombol [)" aria-expanded="true">◀ Tutup Menu</button>
         <div class="tb-title" id="tbTitle">Lokus Piloting iDRG<small>okt2026 (4 lokus) · INA-CBG vs iDRG + AF</small></div>
         <div class="mode-switch" role="group" aria-label="Mode tampilan">
           <button type="button" class="mode-btn active" id="modeExecBtn" data-mode="exec">👔 Paparan Pimpinan (10 Slide)</button>
@@ -37,6 +38,9 @@
           <select id="serviceSelect"></select>
           <select id="detailPageSelect" hidden title="Halaman daftar RS pada layanan ini"></select>
         </label>
+        <label class="tb-field" id="hospitalField" hidden title="Filter Simulasi 24 Layanan per RS">RS
+          <select id="hospitalSelect"></select>
+        </label>
         <div class="toolbar-pager">
           <button type="button" id="prevBtn" title="Slide sebelumnya">◀</button>
           <span id="pagerLabel">1 / 1</span>
@@ -44,7 +48,7 @@
         </div>
         <button class="tb-btn excel" id="btnExcel" type="button">⬇ Excel</button>
         <button class="tb-btn pptx-one" id="btnPptxOne" type="button">⬡ PPTX Slide</button>
-        <button class="tb-btn pptx" id="btnPptxExec" type="button" title="Unduh 10 slide Paparan Eksekutif (PPTX DOM)">⬡ PPTX Eksekutif (10 Slide)</button>
+        <button class="tb-btn pptx" id="btnPptxExec" type="button" title="Unduh cover dan 10 slide Paparan Eksekutif (PPTX DOM)">⬡ PPTX Eksekutif + Cover</button>
         <button class="tb-btn pptx-locus" id="btnPptxLocus" type="button" hidden title="Unduh semua slide lokus aktif termasuk seluruh 24 simulasi layanan">⬡ PPTX Lokus (24 Layanan)</button>
         <button class="tb-btn pptx" id="btnPptxAll" type="button" hidden title="Unduh seluruh slide 4 lokus termasuk semua 24 simulasi kompetensi layanan">⬡ PPTX Semua (24 Layanan)</button>
         <a class="tb-btn back" href="index.html">← Utama</a>
@@ -63,6 +67,6 @@
   <script src="js/pptxgen.bundle.js"></script>
   <script src="js/piloting-data.js?v=20261129-v2"></script>
   <script src="js/piloting-core.js?v=20261129-v14"></script>
-  <script src="js/piloting.js?v=20261129-v16"></script>
+  <script src="js/piloting.js?v=20261129-v25"></script>
 </body>
 </html>
