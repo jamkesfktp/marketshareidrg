@@ -161,6 +161,7 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 .export-stage .ps-foot img { display: none; }
 .export-stage .ps-note { color: #11666b; max-width: 1120px; font-size: 10.5px; }
 .export-stage .map-box { min-height: 0; }
+.export-stage .profile-insight { box-sizing: border-box; flex: 0 0 auto; min-height: 150px; }
 .export-stage .pptx-cover { background: #0aa6a0; }
 .export-stage .pptx-cover-background { position: absolute; inset: 0; z-index: 0; width: 1600px; height: 900px; object-fit: fill; }
 .export-stage .pptx-cover-logo { position: absolute; z-index: 2; top: 28px; right: 54px; width: 300px; height: auto; filter: brightness(0) invert(1); }

@@ -292,7 +292,7 @@
               ${top.map((h, i) => `<tr><td class="c">${i + 1}</td><td>${esc(shortName(h.name, 36))}</td><td class="c">${esc(h.cls)}</td><td class="r">${fN(h.all.cases)}</td></tr>`).join("")}
             </table>
           </div>
-          <div class="insight"><div class="ic">!</div><ul>
+          <div class="insight profile-insight"><div class="ic">!</div><ul>
             <li>Terdapat <b>${fN(r.totals.cases)}</b> kasus di ${esc(r.locus.label)} dengan spending INA-CBG <b>${fRp(r.totals.ina)}</b>; bila memakai tarif iDRG menjadi <b>${fRp(r.totals.idrg)}</b> (${dl.txt}).</li>
             <li>Kasus terbanyak pada kompetensi <b>${LV[dom.l]}</b> ${fP(ratio(dom.cases, totalMapped))} (${fN(dom.cases)} kasus); Top 5 RS menguasai <b>${fP(ratio(top5, r.totals.cases))}</b> kasus.</li>
             <li>Kasus Utama + Paripurna: <b>${fN(r.byLevel[3].cases + r.byLevel[4].cases)}</b> kasus (${fRp(r.byLevel[3].idrg + r.byLevel[4].idrg)} iDRG).</li>
@@ -365,12 +365,13 @@
       x.byLocus.forEach((s, i) => { a.byLocus[i] += s.total.cases; });
       return a;
     }, { cases: 0, ina: 0, idrg: 0, levels: [0, 0, 0, 0, 0], byLocus: R.loci.map(() => 0) });
+    const dlTot = delta(totals.ina, totals.idrg, 2);
     const body = `
       <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
         <div class="kpi teal"><div class="k-lbl">Total Kasus 24 Layanan</div><div class="k-val">${fN(totals.cases)}</div><div class="k-sub">Agregasi 4 lokus piloting</div></div>
         <div class="kpi blue"><div class="k-lbl">INA-CBG Eksisting</div><div class="k-val">${fRp(totals.ina)}</div><div class="k-sub">Baseline spending</div></div>
         <div class="kpi green"><div class="k-lbl">iDRG Eksisting</div><div class="k-val">${fRp(totals.idrg)}</div><div class="k-sub">Sebelum simulasi RBKP</div></div>
-        <div class="kpi violet"><div class="k-lbl">Lokus &amp; Layanan</div><div class="k-val">4 · ${rows.length}</div><div class="k-sub">${fN(R.rsCount)} RS aktif</div></div>
+        <div class="kpi ${dlTot.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih iDRG vs INA-CBG</div><div class="k-val" style="color:${dlTot.d >= 0 ? "#15803d" : "#b91c1c"};">${dlTot.txt}</div><div class="k-sub">${dlTot.d >= 0 ? "+" : "−"}${fRp(Math.abs(dlTot.d))} (4 lokus · ${fN(R.rsCount)} RS)</div></div>
       </div>
       <div class="sec-title">Kasus dan Spending Regional per Layanan — 4 Lokus Piloting · Hal. ${page + 1}/${pages}</div>
       <table class="pt compact" style="font-size:10.5px;table-layout:fixed;">
