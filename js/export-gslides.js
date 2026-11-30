@@ -8,6 +8,7 @@
   "use strict";
 
   const W = 13.33, H = 7.5;
+  const PPTX_FONT = "Century Gothic";
 
   const C = {
     teal: "087e83",
@@ -136,6 +137,7 @@
         color: C.white,
         fill: { color: bg || C.teal },
         fontSize: 7.5,
+        fontFace: PPTX_FONT,
         align: "center",
         valign: "middle"
       }, extra || {})
@@ -147,6 +149,7 @@
       text: text,
       options: Object.assign({
         fontSize: 7.5,
+        fontFace: PPTX_FONT,
         align: "center",
         valign: "middle",
         fill: { color: C.white },
@@ -1589,7 +1592,7 @@
     slide.addShape("rect", { x: 0, y: 0.9, w: "100%", h: 0.2, fill: { color: "e1a938" } });
     slide.addText("Simulasi Market Share - 24 Kompetensi Layanan", {
       x: 0.4, y: 0, w: 9, h: 0.9,
-      color: "ffffff", fontSize: 28, bold: true, valign: "middle", fontFace: "Plus Jakarta Sans"
+      color: "ffffff", fontSize: 28, bold: true, valign: "middle", fontFace: PPTX_FONT
     });
 
     slide.addShape("roundRect", {
@@ -1748,7 +1751,47 @@
 
     var pptx = new PptxGenJS();
     pptx.layout = "LAYOUT_WIDE";
+    pptx.theme = { headFontFace: PPTX_FONT, bodyFontFace: PPTX_FONT };
     pptx.title = "Market Share iDRG - " + (target.name || "Regional");
+
+    var origAddSlide = pptx.addSlide.bind(pptx);
+    pptx.addSlide = function () {
+      var slide = origAddSlide.apply(pptx, arguments);
+      var origAddText = slide.addText.bind(slide);
+      var origAddTable = slide.addTable.bind(slide);
+      slide.addText = function (text, opts) {
+        var nextText = Array.isArray(text)
+          ? text.map(function (item) {
+              if (item && typeof item === "object") {
+                return Object.assign({}, item, {
+                  options: Object.assign({}, item.options || {}, { fontFace: PPTX_FONT })
+                });
+              }
+              return item;
+            })
+          : text;
+        var nextOpts = Object.assign({}, opts || {}, { fontFace: PPTX_FONT });
+        return origAddText(nextText, nextOpts);
+      };
+      slide.addTable = function (rows, opts) {
+        var nextRows = Array.isArray(rows)
+          ? rows.map(function (row) {
+              if (!Array.isArray(row)) return row;
+              return row.map(function (cell) {
+                if (cell && typeof cell === "object") {
+                  return Object.assign({}, cell, {
+                    options: Object.assign({}, cell.options || {}, { fontFace: PPTX_FONT })
+                  });
+                }
+                return { text: cell == null ? "" : String(cell), options: { fontFace: PPTX_FONT } };
+              });
+            })
+          : rows;
+        var nextOpts = Object.assign({}, opts || {}, { fontFace: PPTX_FONT });
+        return origAddTable(nextRows, nextOpts);
+      };
+      return slide;
+    };
 
     var dateStr = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
     var appStateWithIdx = Object.assign({}, appState, { CASES: CASES, INA: INA, IDRG: IDRG, dateStr: dateStr, services: availableServices });

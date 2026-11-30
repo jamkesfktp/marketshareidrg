@@ -198,9 +198,9 @@
         const off = [[-165, -88], [38, -94], [-255, 36], [38, 48]][i];
         mk("line", { x1: x, y1: y, x2: x + off[0] + 115, y2: y + off[1] + 27, stroke: "#c40d14", "stroke-width": 2.4 });
         mk("rect", { x: x + off[0], y: y + off[1], width: 230, height: 54, rx: 10, fill: "#ffffff", stroke: "#17b3a9", "stroke-width": 2.6 });
-        const t1 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 22, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#0f766e", "font-family": "Arial" });
+        const t1 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 22, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#0f766e", "font-family": "Century Gothic" });
         t1.textContent = l.label;
-        const t2 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 42, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "#334155", "font-family": "Arial" });
+        const t2 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 42, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "#334155", "font-family": "Century Gothic" });
         t2.textContent = `${r.hospitals.length} RS · ${fN(r.totals.cases)} kasus`;
       });
       mapSvgCache.set(cacheKey, svg.cloneNode(true));
@@ -224,7 +224,7 @@
       const c = mk("circle", { cx: x, cy: y, r: size, fill: CLS_COLOR[h.cls] || "#64748b", stroke: "#fff", "stroke-width": 0.5, opacity: 0.92 });
       const t = document.createElementNS(ns, "title"); t.textContent = `${h.name} (Kelas ${h.cls}) · ${fN(h.all.cases)} kasus`; c.appendChild(t);
     });
-    const lbl = mk("text", { x: cx, y: cy - 36, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: "#0f766e", "font-family": "Arial", stroke: "#fff", "stroke-width": 2.2, "paint-order": "stroke" });
+    const lbl = mk("text", { x: cx, y: cy - 36, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: "#0f766e", "font-family": "Century Gothic", stroke: "#fff", "stroke-width": 2.2, "paint-order": "stroke" });
     lbl.textContent = l.label.toUpperCase();
     mapSvgCache.set(cacheKey, svg.cloneNode(true));
   }
@@ -1768,7 +1768,15 @@
       await new Promise((r) => setTimeout(r, 30));
       const date = new Date().toISOString().slice(0, 10);
       const name = opts.fileName || (ids.length === 1 ? `piloting-idrg-${ids[0]}-${date}.pptx` : `piloting-idrg-4-lokus-24-layanan-${date}.pptx`);
-      const pptxBlob = await window.domToPptx.exportToPptx(pages, { fileName: name, width: 13.333, height: 7.5, autoEmbedFonts: false, svgAsVector: true, skipDownload: true });
+      const pptxBlob = await window.domToPptx.exportToPptx(pages, {
+        fileName: name,
+        width: 13.333,
+        height: 7.5,
+        autoEmbedFonts: false,
+        svgAsVector: true,
+        skipDownload: true,
+        theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" }
+      });
       toastPptxDownload(pptxBlob, name, pages.length);
     } catch (e) {
       console.error(e); alert(`Ekspor PPTX gagal: ${e.message}`);

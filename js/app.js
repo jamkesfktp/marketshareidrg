@@ -10408,7 +10408,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     
     const style = document.createElement("style");
     style.textContent = `
-      .pptx-export-page * { font-family: 'Quattrocento Sans', sans-serif !important; }
+      .pptx-export-page, .pptx-export-page * { font-family: 'Century Gothic', sans-serif !important; }
       .pptx-kemenkes-logo { position: absolute; top: 16px; right: 24px; height: 48px; width: auto; z-index: 50; }
       .pptx-export-page .kpi-value, .pptx-export-page .summary-big strong { line-height: 1.2 !important; }
       /* PowerPoint uses slightly wider font metrics than Chromium. Keep native
@@ -10483,6 +10483,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       freezeExportControls(sourceSlide, slideClone);
       normalizePptxExportClone(slideClone);
       removeDuplicateExportIds(slideClone);
+      slideClone.querySelectorAll("svg [font-family]").forEach((el) => el.setAttribute("font-family", "Century Gothic"));
 
       const logo = document.createElement("img");
       logo.src = "img/logo-kemenkes.png";
@@ -10706,10 +10707,16 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const originalLabel = button?.textContent || "⬡ DOM → PPTX";
     const exportStage = document.createElement("div");
     exportStage.style.cssText = "position:absolute;left:-100000px;top:0;width:1920px;height:1080px;background-color:#fff;";
+    const fontStyle = document.createElement("style");
+    fontStyle.textContent = ".pptx-national-export-page, .pptx-national-export-page * { font-family: 'Century Gothic', sans-serif !important; }";
+    exportStage.appendChild(fontStyle);
     const page = document.createElement("section");
+    page.className = "pptx-national-export-page";
     page.style.cssText = "position:relative;width:1920px;height:1080px;overflow:hidden;background-color:#fff;";
     page.dataset.pptxNotes = "Simulasi Nasional / Data Mirroring iDRG";
-    page.appendChild(prepareNationalSlideClone(sourceSlide));
+    const nationalClone = prepareNationalSlideClone(sourceSlide);
+    nationalClone.querySelectorAll("svg [font-family]").forEach((el) => el.setAttribute("font-family", "Century Gothic"));
+    page.appendChild(nationalClone);
     exportStage.appendChild(page);
     document.body.appendChild(exportStage);
 
@@ -10724,6 +10731,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       const exportDate = new Date().toISOString().slice(0, 10);
       await window.domToPptx.exportToPptx(page, {
         fileName: `${getNationalSlideFileBase(sourceSlide)}-${exportDate}.pptx`,
+        theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" },
         autoEmbedFonts: false,
         svgAsVector: true
       });
@@ -10776,7 +10784,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         width: 16,
         height: 10,
         autoEmbedFonts: false,
-        svgAsVector: true
+        svgAsVector: true,
+        theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" }
       });
 
       button.textContent = "PPTX terunduh";

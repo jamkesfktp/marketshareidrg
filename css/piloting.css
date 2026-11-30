@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
-body.pilot-app { font-family: 'Quattrocento Sans', Arial, sans-serif; background: #e9eef3; color: #0f172a; overflow: hidden; }
+body.pilot-app { font-family: 'Century Gothic', Arial, sans-serif; background: #e9eef3; color: #0f172a; overflow: hidden; }
 .pilot-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); width: 100vw; height: 100vh; transition: grid-template-columns .18s ease; }
 .pilot-shell.side-collapsed { grid-template-columns: 0px minmax(0, 1fr); }
 .pilot-shell.side-collapsed .pilot-side { padding: 0; border: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
@@ -61,7 +61,7 @@ body.pilot-app { font-family: 'Quattrocento Sans', Arial, sans-serif; background
 .stage-scaler { width: 100%; min-height: 100%; height: auto; transform: none !important; }
 
 /* Slide (Full screen live view) */
-.pslide { width: 100%; min-height: calc(100vh - 50px); height: auto; background: #fff; position: relative; overflow: visible; display: flex; flex-direction: column; box-shadow: none; font-family: 'Quattrocento Sans', Arial, sans-serif; }
+.pslide { width: 100%; min-height: calc(100vh - 50px); height: auto; background: #fff; position: relative; overflow: visible; display: flex; flex-direction: column; box-shadow: none; font-family: 'Century Gothic', Arial, sans-serif; }
 .ps-head { min-height: 60px; height: auto; background-color: #17b3a9; border-bottom: 6px solid #d4c83f; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 8px 24px; flex: none; }
 .ps-head h1 { margin: 0; color: #fff; font-size: clamp(19px, 1.65vw, 28px); font-weight: 800; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-head h1 span { color: #f3f58b; }
@@ -148,6 +148,7 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 
 /* Export offscreen stage (16:9 presentation slides 1600x900) */
 .export-stage { position: absolute; left: -100000px; top: 0; width: 1600px; }
+.export-stage, .export-stage * { font-family: 'Century Gothic', sans-serif !important; }
 .export-stage .pslide { width: 1600px; height: 900px; min-height: 900px; overflow: hidden; box-shadow: none; margin-bottom: 20px; }
 .export-stage .pptx-content-slide { background: transparent; }
 .export-stage .pptx-template-background { position: absolute; inset: 0; z-index: 0; width: 1600px; height: 900px; object-fit: fill; pointer-events: none; }

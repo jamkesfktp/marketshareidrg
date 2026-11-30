@@ -8,19 +8,19 @@
   const scriptFiles = [
     "js/xlsx.bundle.js",
     "js/chart.umd.min.js?v=202608220900",
-    "js/dom-to-pptx.bundle.js?v=20260928-preserve-row-height",
+    "js/dom-to-pptx.bundle.js?v=20261130-theme-font",
     "js/pptxgen.bundle.js",
     "js/scenarios-core.js?v=202611020001",
     "js/competency-upgrade.js?v=20260910",
     "js/competency-upgrade-excel.js?v=20260910",
-    "js/export-gslides.js?v=202608180005",
+    "js/export-gslides.js?v=20261130-century-gothic",
     "js/audit-excel.js?v=202608180005",
     "js/global-sim-excel.js?v=202608210836",
     "js/dynamic-market-excel.js?v=20260910-simulation-insights",
     "js/idrg-map-data.js?v=20261107-clean-scatter",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261129-cw-awal-af"
+    "js/app.js?v=20261130-century-gothic"
   ];
 
   function appendScript(src) {

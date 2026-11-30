@@ -534,7 +534,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261129-cw-awal-af"></script>
+  <script src="js/data-loader.js?v=20261130-century-gothic"></script>
   <script>sessionStorage.setItem('simulator_logged_in', 'true');</script>
 </body>
 </html>

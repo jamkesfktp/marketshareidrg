@@ -59699,6 +59699,9 @@
     const PptxConstructor = resolvePptxConstructor(PptxGenJS);
     if (!PptxConstructor) throw new Error('PptxGenJS constructor not found.');
     const pptx = new PptxConstructor();
+    if (options.theme) {
+      pptx.theme = options.theme;
+    }
 
     // 1. Layout Handling
     let finalWidth = 10; // default 16:9
