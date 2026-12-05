@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Analisis Market Share Lokus Piloting iDRG</title>
-  <link rel="stylesheet" href="css/piloting.css?v=20261130-v30-century-gothic">
+  <link rel="stylesheet" href="css/piloting.css?v=20261130-v31-pptx-polish">
 </head>
 <body class="pilot-app">
   <div class="boot" id="pilotBoot">Memuat data lokus piloting…</div>
@@ -32,6 +32,14 @@
             <option value="baseline">Aktual</option>
             <option value="top_rs_top3">What-If: Top 3 Gap RS Rujukan</option>
             <option value="top_rs_gap">What-If: Semua Gap RS Rujukan</option>
+          </select>
+        </label>
+        <label class="tb-field" id="capacityField" title="Batas maksimal kemampuan faskes menampung pasien terhadap kapasitas eksisting">Kapasitas Faskes
+          <select id="capacitySelect">
+            <option value="0.15">Maks +15% Eksisting</option>
+            <option value="0.20" selected>Maks +20% Eksisting</option>
+            <option value="0.175">Maks +17,5% (Tengah 15–20%)</option>
+            <option value="none">Tanpa Batas Kapasitas</option>
           </select>
         </label>
         <label class="tb-field" id="serviceField" hidden>Layanan
@@ -63,10 +71,10 @@
     if (sessionStorage.getItem('simulator_logged_in') !== 'true') { window.location.replace('index.html'); }
   </script>
   <script src="js/xlsx.bundle.js"></script>
-  <script src="js/dom-to-pptx.bundle.js?v=20261130-theme-font"></script>
+  <script src="js/dom-to-pptx.bundle.js?v=20261130-v2-table-grid"></script>
   <script src="js/pptxgen.bundle.js"></script>
-  <script src="js/piloting-data.js?v=20261130-v7-forensik-comp"></script>
-  <script src="js/piloting-core.js?v=20261130-v18"></script>
-  <script src="js/piloting.js?v=20261130-v56"></script>
+  <script src="js/piloting-data.js?v=20261130-v9-96rs"></script>
+  <script src="js/piloting-core.js?v=20261130-v19-capacity"></script>
+  <script src="js/piloting.js?v=20261130-v59-pptx-polish"></script>
 </body>
 </html>

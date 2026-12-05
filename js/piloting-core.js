@@ -36,6 +36,25 @@
     top_rs_top3: "What-If Tahap 1: Top 3 Layanan Gap RS Rujukan",
     top_rs_gap: "What-If Penuh: Semua Layanan Gap RS Rujukan",
   };
+  const CAPACITY_OPTIONS = {
+    "0.15": "Maks +15% Eksisting",
+    "0.20": "Maks +20% Eksisting",
+    "0.175": "Maks +17,5% Eksisting",
+    none: "Tanpa Batas Kapasitas",
+  };
+
+  function parseCapPct(val) {
+    if (val === undefined) return 0.20;
+    if (val === null || val === "none" || val === "") return null;
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 ? n : 0.20;
+  }
+
+  function capLabel(capPct) {
+    if (capPct === null || capPct === undefined) return CAPACITY_OPTIONS.none;
+    const pctStr = (capPct * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+    return `Maks +${pctStr}% Eksisting`;
+  }
 
   function jenisGroup(jenis) {
     if (jenis === "RSU") return "RSU";
@@ -53,11 +72,13 @@
   const add = (a, cases, ina, idrg) => { a.cases += cases; a.ina += ina; a.idrg += idrg; return a; };
   const addM = (a, b) => add(a, b.cases, b.ina, b.idrg);
   const subM = (a, b) => ({ cases: a.cases - b.cases, ina: a.ina - b.ina, idrg: a.idrg - b.idrg });
+  const scaleM = (m, f) => ({ cases: m.cases * f, ina: m.ina * f, idrg: m.idrg * f });
 
   function computeLocus(data, locusId, opts = {}) {
     const locus = data.loci.find((l) => l.id === locusId);
     const S = data.services.length;
     const compOverrides = opts.compOverrides || {};
+    const capPct = parseCapPct(opts.capPct);
     const getComp = (h, si, claimedServices) => {
       const ov = compOverrides[h.code];
       if (ov && ov[si] !== undefined) return ov[si];
@@ -91,8 +112,11 @@
         jenisGroup: jenisGroup(h.jenis),
         sesuai: z(),
         keluarNaik: z(), keluarBalik: z(), keluarLokus: z(), keluarRujuk: z(), keluar: z(),
+        rawMasukNaik: z(), rawMasukBalik: z(), rawMasuk: z(),
         masukNaik: z(), masukBalik: z(), masuk: z(),
         masukByLevel: [null, z(), z(), z(), z()],
+        melebihiNaik: z(), melebihiBalik: z(), melebihi: z(),
+        melebihiByLevel: [null, z(), z(), z(), z()],
         pasca: z(), net: z(),
       };
     });
@@ -110,7 +134,7 @@
 
     const ptdSimArr = [0, 1].map((pi) => ({
       existing: pi ? { ...ri } : { ...rj },
-      sesuai: z(), rujukNaik: z(), rujukBalik: z(), rujuk: z(), tanpa: z(), pasca: z(),
+      sesuai: z(), rujukNaik: z(), rujukBalik: z(), rujuk: z(), tertampung: z(), melebihi: z(), tanpa: z(), tidak: z(), pasca: z(),
     }));
 
     const surgeRows = [];
@@ -135,12 +159,25 @@
         recvMap.set(p.h.code, {
           h: p.h, comp: p.comp,
           existing: p.m.total.cases, existingIna: p.m.total.ina, existingIdrg: p.m.total.idrg,
+          sesuai: z(),
+          rawMasukNaik: z(), rawMasukBalik: z(), rawMasuk: z(),
+          rawMasukByLevel: [null, z(), z(), z(), z()],
+          rawNaikByLevel: [null, z(), z(), z(), z()],
+          rawBalikByLevel: [null, z(), z(), z(), z()],
           masukNaik: z(), masukBalik: z(), masuk: z(),
           masukByLevel: [null, z(), z(), z(), z()],
+          masukNaikByLevel: [null, z(), z(), z(), z()],
+          masukBalikByLevel: [null, z(), z(), z(), z()],
+          melebihiNaik: z(), melebihiBalik: z(), melebihi: z(),
+          melebihiByLevel: [null, z(), z(), z(), z()],
+          maxPascaCases: capPct === null ? Infinity : p.m.total.cases * (1 + capPct),
+          roomCases: 0,
+          alpha: 1,
         });
       });
 
       const sim = [null];
+      const levelMeta = [null];
       for (let l = 1; l <= 4; l++) sim[l] = null;
       for (let l = 4; l >= 1; l--) {
         const eligible = providers
@@ -150,37 +187,42 @@
         const eligibleExisting = eligible.reduce((a, p) => a + p.m.total.cases, 0);
 
         const sesuai = z(), rujukNaik = z(), rujukBalik = z(), tanpa = z();
+        const ptdRujuk = [z(), z()];
         const mismatchBy = [];
 
         providers.forEach((p) => {
           const m = p.m.lv[l];
-          if (!m.cases) return;
-          if (canServe(p.comp, l)) {
-            addM(sesuai, m);
-            addM(p.h.sesuai, m);
-          } else if (p.comp < l) {
-            if (eligibleCount > 0) {
-              addM(rujukNaik, m);
-              addM(p.h.keluarNaik, m);
-              addM(p.h.keluarRujuk, m);
-              addM(p.h.keluar, m);
-            } else {
-              addM(tanpa, m);
-              addM(p.h.keluarLokus, m);
-              addM(p.h.keluar, m);
-            }
-            mismatchBy.push({ code: p.h.code, name: p.h.name, comp: p.comp, dir: "naik", ...m });
-          } else {
-            // p.comp > l + 1 (over-kompeten -> rujuk ke kompetensi lebih rendah bila tersedia)
-            if (eligibleCount > 0) {
-              addM(rujukBalik, m);
-              addM(p.h.keluarBalik, m);
-              addM(p.h.keluarRujuk, m);
-              addM(p.h.keluar, m);
-              mismatchBy.push({ code: p.h.code, name: p.h.name, comp: p.comp, dir: "balik", ...m });
-            } else {
+          const rv = recvMap.get(p.h.code);
+          if (m.cases) {
+            if (canServe(p.comp, l)) {
               addM(sesuai, m);
               addM(p.h.sesuai, m);
+              addM(rv.sesuai, m);
+            } else if (p.comp < l) {
+              if (eligibleCount > 0) {
+                addM(rujukNaik, m);
+                addM(p.h.keluarNaik, m);
+                addM(p.h.keluarRujuk, m);
+                addM(p.h.keluar, m);
+              } else {
+                addM(tanpa, m);
+                addM(p.h.keluarLokus, m);
+                addM(p.h.keluar, m);
+              }
+              mismatchBy.push({ code: p.h.code, name: p.h.name, comp: p.comp, dir: "naik", ...m });
+            } else {
+              // p.comp > l + 1 (over-kompeten -> rujuk ke kompetensi lebih rendah bila tersedia)
+              if (eligibleCount > 0) {
+                addM(rujukBalik, m);
+                addM(p.h.keluarBalik, m);
+                addM(p.h.keluarRujuk, m);
+                addM(p.h.keluar, m);
+                mismatchBy.push({ code: p.h.code, name: p.h.name, comp: p.comp, dir: "balik", ...m });
+              } else {
+                addM(sesuai, m);
+                addM(p.h.sesuai, m);
+                addM(rv.sesuai, m);
+              }
             }
           }
           for (const pi of [0, 1]) {
@@ -189,11 +231,19 @@
             if (canServe(p.comp, l)) {
               addM(ptdSimArr[pi].sesuai, pm);
             } else if (p.comp < l) {
-              if (eligibleCount > 0) addM(ptdSimArr[pi].rujukNaik, pm);
-              else addM(ptdSimArr[pi].tanpa, pm);
+              if (eligibleCount > 0) {
+                addM(ptdSimArr[pi].rujukNaik, pm);
+                addM(ptdRujuk[pi], pm);
+              } else {
+                addM(ptdSimArr[pi].tanpa, pm);
+              }
             } else {
-              if (eligibleCount > 0) addM(ptdSimArr[pi].rujukBalik, pm);
-              else addM(ptdSimArr[pi].sesuai, pm);
+              if (eligibleCount > 0) {
+                addM(ptdSimArr[pi].rujukBalik, pm);
+                addM(ptdRujuk[pi], pm);
+              } else {
+                addM(ptdSimArr[pi].sesuai, pm);
+              }
             }
           }
         });
@@ -208,29 +258,105 @@
           const tC = nC + bC, tIna = nIna + bIna, tIdrg = nIdrg + bIdrg;
           eligible.forEach((p) => {
             const rv = recvMap.get(p.h.code);
-            add(rv.masukNaik, nC, nIna, nIdrg);
-            add(rv.masukBalik, bC, bIna, bIdrg);
-            add(rv.masuk, tC, tIna, tIdrg);
-            add(rv.masukByLevel[l], tC, tIna, tIdrg);
-            add(p.h.masukNaik, nC, nIna, nIdrg);
-            add(p.h.masukBalik, bC, bIna, bIdrg);
-            add(p.h.masuk, tC, tIna, tIdrg);
-            add(p.h.masukByLevel[l], tC, tIna, tIdrg);
+            add(rv.rawMasukNaik, nC, nIna, nIdrg);
+            add(rv.rawMasukBalik, bC, bIna, bIdrg);
+            add(rv.rawMasuk, tC, tIna, tIdrg);
+            add(rv.rawMasukByLevel[l], tC, tIna, tIdrg);
+            add(rv.rawNaikByLevel[l], nC, nIna, nIdrg);
+            add(rv.rawBalikByLevel[l], bC, bIna, bIdrg);
+            add(p.h.rawMasukNaik, nC, nIna, nIdrg);
+            add(p.h.rawMasukBalik, bC, bIna, bIdrg);
+            add(p.h.rawMasuk, tC, tIna, tIdrg);
           });
         }
 
+        levelMeta[l] = {
+          eligible, eligibleCount, eligibleExisting,
+          sesuai, rujukNaik, rujukBalik, rujuk, tanpa, mismatch, mismatchBy, ptdRujuk,
+        };
+      }
+
+      // Terapkan batas kapasitas per RS x Layanan: maks eksisting * (1 + capPct)
+      recvMap.forEach((rv) => {
+        if (capPct === null) {
+          rv.roomCases = Infinity;
+          rv.alpha = 1;
+        } else {
+          rv.roomCases = Math.max(0, rv.maxPascaCases - rv.sesuai.cases);
+          rv.alpha = rv.rawMasuk.cases > 0 ? Math.min(1, rv.roomCases / rv.rawMasuk.cases) : 1;
+        }
+        const a = rv.alpha;
+        const ex = 1 - a;
+        for (let l = 1; l <= 4; l++) {
+          const rn = rv.rawNaikByLevel[l];
+          const rb = rv.rawBalikByLevel[l];
+          const rt = rv.rawMasukByLevel[l];
+          if (!rt.cases) continue;
+          const mN = scaleM(rn, a), mB = scaleM(rb, a), mT = scaleM(rt, a);
+          const eN = scaleM(rn, ex), eB = scaleM(rb, ex), eT = scaleM(rt, ex);
+          addM(rv.masukNaik, mN);
+          addM(rv.masukBalik, mB);
+          addM(rv.masuk, mT);
+          addM(rv.masukByLevel[l], mT);
+          addM(rv.masukNaikByLevel[l], mN);
+          addM(rv.masukBalikByLevel[l], mB);
+          addM(rv.melebihiNaik, eN);
+          addM(rv.melebihiBalik, eB);
+          addM(rv.melebihi, eT);
+          addM(rv.melebihiByLevel[l], eT);
+
+          addM(rv.h.masukNaik, mN);
+          addM(rv.h.masukBalik, mB);
+          addM(rv.h.masuk, mT);
+          addM(rv.h.masukByLevel[l], mT);
+          addM(rv.h.melebihiNaik, eN);
+          addM(rv.h.melebihiBalik, eB);
+          addM(rv.h.melebihi, eT);
+          addM(rv.h.melebihiByLevel[l], eT);
+        }
+      });
+
+      for (let l = 4; l >= 1; l--) {
+        const lm = levelMeta[l];
+        const tertampung = z(), melebihi = z();
+        lm.eligible.forEach((p) => {
+          const rv = recvMap.get(p.h.code);
+          addM(tertampung, rv.masukByLevel[l]);
+          addM(melebihi, rv.melebihiByLevel[l]);
+        });
+        const tidak = addM(addM(z(), lm.tanpa), melebihi);
+        const dapat = addM(addM(z(), lm.sesuai), tertampung);
+        const beta = lm.rujuk.cases > 0 ? Math.min(1, Math.max(0, tertampung.cases / lm.rujuk.cases)) : 1;
+        for (const pi of [0, 1]) {
+          const pr = lm.ptdRujuk[pi];
+          if (pr.cases > 0) {
+            addM(ptdSimArr[pi].tertampung, scaleM(pr, beta));
+            addM(ptdSimArr[pi].melebihi, scaleM(pr, 1 - beta));
+          }
+        }
         sim[l] = {
-          demand: lv[l], sesuai, mismatch, mismatchBy,
-          eligibleCount,
-          eligibleNames: eligible.map((p) => p.h.name),
-          eligibleList: eligible.map((p) => ({ code: p.h.code, name: p.h.name, cls: p.h.cls, comp: p.comp, existing: p.m.total.cases })),
-          eligibleExisting,
-          perRsCases: eligibleCount ? rujuk.cases / eligibleCount : 0,
-          perRsIdrg: eligibleCount ? rujuk.idrg / eligibleCount : 0,
-          loadRatio: eligibleExisting > 0 ? rujuk.cases / eligibleExisting : null,
-          rujukNaik, rujukBalik, rujuk, tertampung: rujuk, melebihi: z(), tanpa,
-          dapat: addM(addM(z(), sesuai), rujuk),
-          tidak: { ...tanpa },
+          demand: lv[l],
+          sesuai: lm.sesuai,
+          mismatch: lm.mismatch,
+          mismatchBy: lm.mismatchBy,
+          eligibleCount: lm.eligibleCount,
+          eligibleNames: lm.eligible.map((p) => p.h.name),
+          eligibleList: lm.eligible.map((p) => ({ code: p.h.code, name: p.h.name, cls: p.h.cls, comp: p.comp, existing: p.m.total.cases })),
+          eligibleExisting: lm.eligibleExisting,
+          perRsCases: lm.eligibleCount ? lm.rujuk.cases / lm.eligibleCount : 0,
+          perRsIdrg: lm.eligibleCount ? lm.rujuk.idrg / lm.eligibleCount : 0,
+          perRsTertampungCases: lm.eligibleCount ? tertampung.cases / lm.eligibleCount : 0,
+          perRsTertampungIdrg: lm.eligibleCount ? tertampung.idrg / lm.eligibleCount : 0,
+          perRsMelebihiCases: lm.eligibleCount ? melebihi.cases / lm.eligibleCount : 0,
+          loadRatio: lm.eligibleExisting > 0 ? lm.rujuk.cases / lm.eligibleExisting : null,
+          rujukNaik: lm.rujukNaik,
+          rujukBalik: lm.rujukBalik,
+          rujuk: lm.rujuk,
+          tertampung,
+          melebihi,
+          tanpa: lm.tanpa,
+          dapat,
+          tidak,
         };
       }
 
@@ -239,21 +365,27 @@
         sesuai: sum("sesuai"), mismatch: sum("mismatch"),
         rujukNaik: sum("rujukNaik"), rujukBalik: sum("rujukBalik"),
         rujuk: sum("rujuk"), tertampung: sum("tertampung"),
-        melebihi: z(), tanpa: sum("tanpa"),
+        melebihi: sum("melebihi"), tanpa: sum("tanpa"),
         dapat: sum("dapat"), tidak: sum("tidak"),
       };
 
-      const capacity = [...recvMap.values()].filter((rv) => rv.masuk.cases > 0).map((rv) => ({
+      const capacity = [...recvMap.values()].filter((rv) => rv.rawMasuk.cases > 0 || rv.masuk.cases > 0).map((rv) => ({
         code: rv.h.code, name: rv.h.name, cls: rv.h.cls, comp: rv.comp,
         existing: rv.existing, existingIna: rv.existingIna, existingIdrg: rv.existingIdrg,
+        sesuai: rv.sesuai.cases,
+        maxPasca: Number.isFinite(rv.maxPascaCases) ? rv.maxPascaCases : null,
+        room: Number.isFinite(rv.roomCases) ? rv.roomCases : null,
+        rawMasuk: rv.rawMasuk.cases, rawMasukIna: rv.rawMasuk.ina, rawMasukIdrg: rv.rawMasuk.idrg,
         masukNaik: rv.masukNaik.cases, masukBalik: rv.masukBalik.cases,
         masuk: rv.masuk.cases, masukIna: rv.masuk.ina, masukIdrg: rv.masuk.idrg,
         masukByLevel: rv.masukByLevel,
+        melebihi: rv.melebihi.cases, melebihiIna: rv.melebihi.ina, melebihiIdrg: rv.melebihi.idrg,
         absorbed: rv.masuk.cases,
         absorbedByLevel: [0, rv.masukByLevel[1].cases, rv.masukByLevel[2].cases, rv.masukByLevel[3].cases, rv.masukByLevel[4].cases],
-        pasca: rv.existing + rv.masuk.cases,
-        pascaIdrg: rv.existingIdrg + rv.masuk.idrg,
+        pasca: rv.sesuai.cases + rv.masuk.cases,
+        pascaIdrg: rv.sesuai.idrg + rv.masuk.idrg,
         surgePct: rv.existing > 0 ? rv.masuk.cases / rv.existing : null,
+        rawSurgePct: rv.existing > 0 ? rv.rawMasuk.cases / rv.existing : null,
       }));
       capacity.forEach((c) => surgeRows.push({ service: name, si, ...c }));
 
@@ -270,7 +402,7 @@
       sesuai: agg("sesuai"), mismatch: agg("mismatch"),
       rujukNaik: agg("rujukNaik"), rujukBalik: agg("rujukBalik"),
       rujuk: agg("rujuk"), tertampung: agg("tertampung"),
-      melebihi: z(), tanpa: agg("tanpa"),
+      melebihi: agg("melebihi"), tanpa: agg("tanpa"),
       dapat: agg("dapat"), tidak: agg("tidak"),
     };
 
@@ -300,11 +432,12 @@
 
     for (const pi of [0, 1]) {
       ptdSimArr[pi].rujuk = addM(addM(z(), ptdSimArr[pi].rujukNaik), ptdSimArr[pi].rujukBalik);
-      ptdSimArr[pi].pasca = addM(addM(z(), ptdSimArr[pi].sesuai), ptdSimArr[pi].rujuk);
+      ptdSimArr[pi].tidak = addM(addM(z(), ptdSimArr[pi].tanpa), ptdSimArr[pi].melebihi);
+      ptdSimArr[pi].pasca = addM(addM(z(), ptdSimArr[pi].sesuai), ptdSimArr[pi].tertampung);
     }
     const ptdSim = { rj: ptdSimArr[0], ri: ptdSimArr[1] };
 
-    surgeRows.sort((a, b) => b.masuk - a.masuk);
+    surgeRows.sort((a, b) => b.rawMasuk - a.rawMasuk || b.masuk - a.masuk);
     const rsImpact = hospitals.map((h) => ({
       code: h.code, name: h.name, cls: h.cls, jenis: h.jenis,
       owner: h.owner, ownerLabel: h.ownerLabel, jenisGroup: h.jenisGroup,
@@ -312,7 +445,9 @@
       existing: h.all, sesuai: h.sesuai,
       keluarNaik: h.keluarNaik, keluarBalik: h.keluarBalik,
       keluarRujuk: h.keluarRujuk, keluarLokus: h.keluarLokus, keluar: h.keluar,
+      rawMasuk: h.rawMasuk,
       masukNaik: h.masukNaik, masukBalik: h.masukBalik, masuk: h.masuk, masukByLevel: h.masukByLevel,
+      melebihiNaik: h.melebihiNaik, melebihiBalik: h.melebihiBalik, melebihi: h.melebihi,
       pasca: h.pasca, net: h.net,
       surgePct: h.all.cases > 0 ? h.masuk.cases / h.all.cases : 0,
       netCasesPct: h.all.cases > 0 ? h.net.cases / h.all.cases : 0,
@@ -328,12 +463,14 @@
       const kb = sumH((h) => h.keluarBalik);
       const kl = sumH((h) => h.keluarLokus);
       const kel = sumH((h) => h.keluar);
+      const rawMas = sumH((h) => h.rawMasuk);
       const mas = sumH((h) => h.masuk);
+      const mel = sumH((h) => h.melebihi);
       const pas = sumH((h) => h.pasca);
       return {
         rsCount: list.length, existing: ex, sesuai: ses,
         keluarNaik: kn, keluarBalik: kb, keluarLokus: kl, keluar: kel,
-        masuk: mas, pasca: pas, net: subM(pas, ex),
+        rawMasuk: rawMas, masuk: mas, melebihi: mel, pasca: pas, net: subM(pas, ex),
       };
     };
 
@@ -355,7 +492,7 @@
 
     const defaultedFaskesCases = hospitals.reduce((n, h) => n + h.defaultedFaskesCases, 0);
     return {
-      locus, hospitals: hospitals.sort((a, b) => b.all.cases - a.all.cases), classCounts,
+      locus, capPct, capLabel: capLabel(capPct), hospitals: hospitals.sort((a, b) => b.all.cases - a.all.cases), classCounts,
       totals, mapped, unmapped, ri, rj, byLevel, services, summary, byLevelSim, upGaps,
       surgeRows, capacityRows: surgeRows, rsImpact, strataSummary, ptdSim, ownerSummary, jenisSummary, defaultedFaskesCases,
     };
@@ -409,6 +546,8 @@
         supportToComp,
         gapCases: s.summary.tanpa.cases,
         gapIdrg: s.summary.tanpa.idrg,
+        melebihiCases: s.summary.melebihi.cases,
+        totalKeluarCases: s.summary.tidak.cases,
       };
     });
 
@@ -440,7 +579,9 @@
         keluarBalik: sumI((x) => x.keluarBalik),
         keluarLokus: sumI((x) => x.keluarLokus),
         keluar: sumI((x) => x.keluar),
+        rawMasuk: sumI((x) => x.rawMasuk),
         masuk: sumI((x) => x.masuk),
+        melebihi: sumI((x) => x.melebihi),
         pasca: pas,
         net: subM(pas, ex),
       };
@@ -449,15 +590,16 @@
 
   function computeAll(data, opts = {}) {
     const scenario = opts.scenario || "baseline";
+    const capPct = parseCapPct(opts.capPct);
     const loci = data.loci.map((l) => {
       if (scenario === "baseline") {
-        const r = computeLocus(data, l.id);
+        const r = computeLocus(data, l.id, { capPct });
         r.whatIfMeta = { scenario, targetRs: null, supportRs: null, upgrades: [] };
         return r;
       }
-      const baseLocus = opts.baseById?.[l.id] || computeLocus(data, l.id);
+      const baseLocus = opts.baseById?.[l.id] || computeLocus(data, l.id, { capPct });
       const meta = buildWhatIfOverrides(data, baseLocus, scenario);
-      const r = computeLocus(data, l.id, { compOverrides: meta.overrides });
+      const r = computeLocus(data, l.id, { compOverrides: meta.overrides, capPct });
       r.whatIfMeta = { scenario, targetRs: meta.targetRs, supportRs: meta.supportRs, upgrades: meta.upgrades };
       return r;
     });
@@ -466,24 +608,32 @@
     const rujukNaik = sum((r) => r.summary.rujukNaik);
     const rujukBalik = sum((r) => r.summary.rujukBalik);
     const rujuk = sum((r) => r.summary.rujuk);
+    const tertampung = sum((r) => r.summary.tertampung);
+    const melebihi = sum((r) => r.summary.melebihi);
     const tanpa = sum((r) => r.summary.tanpa);
-    const pasca = addM(addM(z(), sesuai), rujuk);
+    const tidak = addM(addM(z(), tanpa), melebihi);
+    const pasca = addM(addM(z(), sesuai), tertampung);
     const sumPtd = (pk) => ({
       existing: sum((r) => r.ptdSim[pk].existing),
       sesuai: sum((r) => r.ptdSim[pk].sesuai),
       rujukNaik: sum((r) => r.ptdSim[pk].rujukNaik),
       rujukBalik: sum((r) => r.ptdSim[pk].rujukBalik),
       rujuk: sum((r) => r.ptdSim[pk].rujuk),
+      tertampung: sum((r) => r.ptdSim[pk].tertampung),
+      melebihi: sum((r) => r.ptdSim[pk].melebihi),
       tanpa: sum((r) => r.ptdSim[pk].tanpa),
+      tidak: sum((r) => r.ptdSim[pk].tidak),
       pasca: sum((r) => r.ptdSim[pk].pasca),
     });
     return {
       loci,
       scenario,
       scenarioLabel: WHATIF_SCENARIOS[scenario] || WHATIF_SCENARIOS.baseline,
+      capPct,
+      capLabel: capLabel(capPct),
       totals: sum((r) => r.totals), mapped: sum((r) => r.mapped), unmapped: sum((r) => r.unmapped),
-      sesuai, rujukNaik, rujukBalik, rujuk, tertampung: rujuk, melebihi: z(), tanpa,
-      dapat: pasca, tidak: tanpa, pasca,
+      sesuai, rujukNaik, rujukBalik, rujuk, tertampung, melebihi, tanpa,
+      dapat: pasca, tidak, pasca,
       ptdSim: { ri: sumPtd("ri"), rj: sumPtd("rj") },
       ownerSummary: aggregateGroupList(loci, "ownerSummary", ["P", "S"]),
       jenisSummary: aggregateGroupList(loci, "jenisSummary", JENIS_GROUPS),
@@ -492,11 +642,13 @@
     };
   }
 
-  function computeWhatIfComparison(data) {
-    const base = computeAll(data, { scenario: "baseline" });
+  function computeWhatIfComparison(data, opts = {}) {
+    const capPct = parseCapPct(opts.capPct);
+    const activeScenario = opts.scenario || "baseline";
+    const base = computeAll(data, { scenario: "baseline", capPct });
     const baseById = Object.fromEntries(base.loci.map((r) => [r.locus.id, r]));
-    const top3 = computeAll(data, { scenario: "top_rs_top3", baseById });
-    const allGap = computeAll(data, { scenario: "top_rs_gap", baseById });
+    const top3 = computeAll(data, { scenario: "top_rs_top3", baseById, capPct });
+    const allGap = computeAll(data, { scenario: "top_rs_gap", baseById, capPct });
     const top3ById = Object.fromEntries(top3.loci.map((r) => [r.locus.id, r]));
     const allById = Object.fromEntries(allGap.loci.map((r) => [r.locus.id, r]));
     const byLocus = base.loci.map((rBase) => {
@@ -519,12 +671,18 @@
         targetAll: findRs(rAll, meta.targetRs?.code),
       };
     });
-    return { base, top3, allGap, byLocus };
+    const byCap = {
+      cap15: computeAll(data, { scenario: activeScenario, capPct: 0.15 }),
+      cap20: computeAll(data, { scenario: activeScenario, capPct: 0.20 }),
+      uncapped: computeAll(data, { scenario: activeScenario, capPct: null }),
+    };
+    return { base, top3, allGap, byLocus, byCap, capPct };
   }
 
   const api = {
-    LEVEL_NAMES, LEVELS, PRIMARY_REFERRAL_RS, OWNER_LABELS, JENIS_GROUPS, WHATIF_SCENARIOS,
-    canServe, jenisGroup, ownerLabel, computeLocus, buildWhatIfOverrides, computeAll, computeWhatIfComparison,
+    LEVEL_NAMES, LEVELS, PRIMARY_REFERRAL_RS, OWNER_LABELS, JENIS_GROUPS, WHATIF_SCENARIOS, CAPACITY_OPTIONS,
+    canServe, jenisGroup, ownerLabel, parseCapPct, capLabel,
+    computeLocus, buildWhatIfOverrides, computeAll, computeWhatIfComparison,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.PilotingCore = api;

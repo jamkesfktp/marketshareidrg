@@ -57588,23 +57588,6 @@
     const colWidths = [];
     const rowHeights = [];
 
-    // 1. Calculate Column Widths based on the first row of cells
-    // We look at the first <tr>'s children to determine visual column widths.
-    // Note: This assumes a fixed grid. Complex colspan/rowspan on the first row
-    // might skew widths, but getBoundingClientRect captures the rendered result.
-    const firstRow = node.querySelector('tr');
-    if (firstRow) {
-      const cells = Array.from(firstRow.children);
-      cells.forEach((cell) => {
-        const rect = cell.getBoundingClientRect();
-        const colspan = parseInt(cell.getAttribute('colspan')) || 1;
-        const wIn = (rect.width * (1 / 96) * scale) / colspan;
-        for (let i = 0; i < colspan; i++) {
-          colWidths.push(wIn);
-        }
-      });
-    }
-
     const tableStyle = window.getComputedStyle(node);
     const borderSpacing = tableStyle.borderSpacing.split(' ');
     const hSpace = parseFloat(borderSpacing[0]) || 0;
@@ -57612,13 +57595,61 @@
     const hSpacePt = hSpace * 0.75 * scale;
     const vSpacePt = vSpace * 0.75 * scale;
 
-    // 2. Iterate Rows
+    // 1. Walk all rows with a 2D occupancy grid so colspan/rowspan tables resolve exact per-column widths
     const trList = node.querySelectorAll('tr');
+    const occupied = [];
+    let numCols = 0;
+    const exactColW = [];
+    const fallbackColW = [];
+
+    trList.forEach((tr, rIdx) => {
+      if (!occupied[rIdx]) occupied[rIdx] = [];
+      let cIdx = 0;
+      const cellList = Array.from(tr.children).filter((c) => {
+        if (!['td', 'th'].includes((c?.tagName || '').toLowerCase())) return false;
+        return window.getComputedStyle(c).display !== 'none';
+      });
+      cellList.forEach((cell) => {
+        while (occupied[rIdx][cIdx]) cIdx++;
+        const colspan = parseInt(cell.getAttribute('colspan')) || 1;
+        const rowspan = parseInt(cell.getAttribute('rowspan')) || 1;
+        const rect = cell.getBoundingClientRect();
+        const wIn = rect.width * (1 / 96) * scale;
+        if (colspan === 1) {
+          if (exactColW[cIdx] === undefined || exactColW[cIdx] === null) exactColW[cIdx] = wIn;
+        } else {
+          const perCol = wIn / colspan;
+          for (let k = 0; k < colspan; k++) {
+            if (fallbackColW[cIdx + k] === undefined || fallbackColW[cIdx + k] === null) {
+              fallbackColW[cIdx + k] = perCol;
+            }
+          }
+        }
+        for (let dr = 0; dr < rowspan; dr++) {
+          if (!occupied[rIdx + dr]) occupied[rIdx + dr] = [];
+          for (let dc = 0; dc < colspan; dc++) {
+            occupied[rIdx + dr][cIdx + dc] = true;
+          }
+        }
+        cIdx += colspan;
+        if (cIdx > numCols) numCols = cIdx;
+      });
+    });
+
+    for (let c = 0; c < numCols; c++) {
+      const w = exactColW[c] !== undefined && exactColW[c] !== null ? exactColW[c] : fallbackColW[c];
+      colWidths.push(w !== undefined && w !== null ? w : 0.5);
+    }
+
+    // 2. Iterate Rows
     trList.forEach((tr) => {
       const trRect = tr.getBoundingClientRect();
       rowHeights.push(Math.max(0.01, trRect.height * (1 / 96) * scale));
       const rowData = [];
-      const cellList = Array.from(tr.children).filter((c) => ['td', 'th'].includes((c?.tagName || '').toLowerCase()));
+      const cellList = Array.from(tr.children).filter((c) => {
+        if (!['td', 'th'].includes((c?.tagName || '').toLowerCase())) return false;
+        return window.getComputedStyle(c).display !== 'none';
+      });
 
       cellList.forEach((cell) => {
         const style = window.getComputedStyle(cell);
@@ -57648,16 +57679,13 @@
         if (style.verticalAlign === 'bottom') valign = 'bottom';
 
         // D. Padding (Margins in PPTX)
-        // CSS Padding px -> PPTX Margin pt
+        // Tighter horizontal & slightly extra bottom inset keep Century Gothic numbers crisp on 1 line
         const padding = getPadding(style, scale);
-        // getPadding returns [top, right, bottom, left] in inches relative to scale
-        // PptxGenJS expects points (pt) for margin: [t, r, b, l]
-        // or discrete properties. Let's use discrete for clarity.
         const margin = [
           padding[0] * 72 + vSpacePt / 2, // top
-          padding[1] * 72 + hSpacePt / 2, // right
+          Math.max(1.0, padding[1] * 72 * 0.45) + hSpacePt / 2, // right
           padding[2] * 72 + vSpacePt / 2, // bottom
-          padding[3] * 72 + hSpacePt / 2, // left
+          Math.max(1.0, padding[3] * 72 * 0.45) + hSpacePt / 2, // left
         ];
 
         // E. Borders
@@ -60962,12 +60990,13 @@ ${polygons}
       const ulPaddingBottom = parseFloat(style.paddingBottom) || 0;
       const ulPaddingLeft = parseFloat(style.paddingLeft) || 0;
 
-      // Convert to inches for PPTX margin array: [top, right, bottom, left]
+      // PptxGenJS addText maps margin array as [left, right, bottom, top];
+      // use 0 for left inset since PowerPoint bullet marL already indents list items.
       const listMargin = [
-        ulPaddingTop * PX_TO_INCH * config.scale * 72,
+        0,
         ulPaddingRight * PX_TO_INCH * config.scale * 72,
         ulPaddingBottom * PX_TO_INCH * config.scale * 72,
-        ulPaddingLeft * PX_TO_INCH * config.scale * 72,
+        ulPaddingTop * PX_TO_INCH * config.scale * 72,
       ];
 
       liChildren.forEach((child, index) => {
