@@ -357,4 +357,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from build_piloting_dataset_latest import main as build_current_dataset
+    build_current_dataset()

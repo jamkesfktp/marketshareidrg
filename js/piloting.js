@@ -6,7 +6,7 @@
   const LV = C.LEVEL_NAMES;
   const LV_SHORT = ["TK", "D", "M", "U", "P"];
   const PERIOD = "15 Okt 2025 - 14 Okt 2026";
-  const TARIF_IDRG = "iDRG 1363 + AF";
+  const TARIF_IDRG = "(CW Asli × Adj CW) × NBR A × AF Utilisasi";
   const MATRIX_ROWS = 20;
   const MARKET_SHARE_ROWS = 12;
   const SIMULASI_ROWS = 12;
