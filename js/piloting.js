@@ -1132,30 +1132,51 @@
       const s = r.summary;
       const pascaK = s.dapat.cases;
       const pascaI = s.dapat.idrg;
-      const dl = delta(r.totals.ina, pascaI);
-      return `<div class="locus-card"><h3>${esc(r.locus.label)} <span class="small muted" style="font-weight:700;">(${r.hospitals.length} RS)</span></h3>
-        <div class="row"><span>Eksisting → RBKP &amp; iDRG</span><b>${fN(r.totals.cases)} → ${fN(pascaK)}</b></div>
-        <div class="row"><span>INA-CBG Eksisting</span><b>${fRp(r.totals.ina)}</b></div>
-        <div class="row"><span>RBKP &amp; iDRG (Rp)</span><b>${fRp(pascaI)}</b></div>
-        <div class="row"><span>Selisih vs INA-CBG</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)} <span style="font-size:11px;font-weight:700;">(${dl.txt})</span></b></div>
-        <div class="row"><span>Keluar Lokus</span><b class="neg">${fN(s.tidak.cases)} (${fP(ratio(s.tidak.cases, r.totals.cases), 1)})</b></div>
-      </div>`;
-    }).join("");
-    const dl = delta(R.totals.ina, R.pasca.idrg);
-    const body = `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,31%);gap:16px;flex:1;min-height:0;">
-        <div style="display:flex;flex-direction:column;gap:10px;min-height:0;">
-          <div class="map-box" data-map="all" style="flex:1;"></div>
-          <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
-            <div class="kpi teal"><div class="k-lbl">RS & Kasus Eksisting</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">${fN(R.rsCount)} RS aktif · ${esc(capShortLabel())}</div></div>
-            <div class="kpi orange"><div class="k-lbl">INA-CBG Eksisting</div><div class="k-val">${fRp(R.totals.ina)}</div><div class="k-sub">iDRG eksisting: ${fRp(R.totals.idrg)}</div></div>
-            <div class="kpi green"><div class="k-lbl">RBKP &amp; iDRG (Kasus)</div><div class="k-val">${fN(R.pasca.cases)}</div><div class="k-sub">${fP(ratio(R.pasca.cases, R.totals.cases), 1)} tertangani · Keluar: ${fN(R.tidak.cases)}</div></div>
-            <div class="kpi blue"><div class="k-lbl">RBKP &amp; iDRG (Rp)</div><div class="k-val">${fRp(R.pasca.idrg)}</div><div class="k-sub">Selisih ${signedRpDelta(dl.d)} · ${dl.txt} vs INA-CBG eksisting</div></div>
-          </div>
+      const dlEks = delta(r.totals.ina, r.totals.idrg);
+      const dlPasca = delta(r.totals.ina, pascaI);
+      const kasusKeluar = ratio(s.tidak.cases, r.totals.cases);
+      return `<article class="locus-card exec-locus-card">
+        <h3>${esc(r.locus.label)} <span class="small muted">${r.hospitals.length} RS aktif</span></h3>
+        <div class="exec-locus-columns">
+          <section class="exec-locus-existing">
+            <h4>Kondisi Eksisting</h4>
+            <strong>${fN(r.totals.cases)} kasus</strong>
+            <span>INA-CBG ${fRp(r.totals.ina)}</span>
+            <span>iDRG ${fRp(r.totals.idrg)}</span>
+            <b class="${dlEks.cls}" style="color:${dlEks.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dlEks.d)} (${dlEks.txt})</b>
+          </section>
+          <section class="exec-locus-post">
+            <h4>Simulasi RBKP &amp; iDRG</h4>
+            <strong>${fN(pascaK)} kasus</strong>
+            <span>Keluar ${fN(s.tidak.cases)} (${fP(kasusKeluar, 1)})</span>
+            <span>Spending ${fRp(pascaI)}</span>
+            <b class="${dlPasca.cls}" style="color:${dlPasca.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dlPasca.d)} (${dlPasca.txt}) vs INA-CBG</b>
+          </section>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">${cards}</div>
+      </article>`;
+    }).join("");
+    const dlEks = delta(R.totals.ina, R.totals.idrg);
+    const dlPasca = delta(R.totals.ina, R.pasca.idrg);
+    const body = `
+      <div class="exec-cover-layout">
+        <div class="exec-cover-kpis">
+          <div class="kpi teal"><div class="k-lbl">RS Aktif 4 Lokus</div><div class="k-val">${fN(R.rsCount)} RS</div></div>
+          <div class="kpi teal"><div class="k-lbl">Total Kasus</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">15 Okt 2025 – 14 Okt 2026</div></div>
+          <div class="kpi orange"><div class="k-lbl">Spending INA-CBG</div><div class="k-val">${fRp(R.totals.ina)}</div></div>
+          <div class="kpi blue"><div class="k-lbl">Spending iDRG Eksisting</div><div class="k-val">${fRp(R.totals.idrg)}</div></div>
+          <div class="kpi ${dlEks.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih Eksisting iDRG vs INA-CBG</div><div class="k-val">${dlEks.txt}</div><div class="k-sub">${signedRpDelta(dlEks.d)}</div></div>
+        </div>
+        <h2 class="exec-cover-section-title">Simulasi RBKP dengan ${esc(capShortLabel())}</h2>
+        <div class="exec-cover-sim-kpis">
+          <div class="kpi teal"><div class="k-lbl">Kasus RBKP &amp; iDRG</div><div class="k-val">${fN(R.pasca.cases)}</div><div class="k-sub">Dari ${fN(R.totals.cases)} kasus eksisting</div></div>
+          <div class="kpi red"><div class="k-lbl">Kasus Keluar Lokus</div><div class="k-val">${fN(R.tidak.cases)}</div><div class="k-sub">${fP(ratio(R.tidak.cases, R.totals.cases), 1)} dari kasus eksisting</div></div>
+          <div class="kpi blue"><div class="k-lbl">Spending RBKP &amp; iDRG</div><div class="k-val">${fRp(R.pasca.idrg)}</div></div>
+          <div class="kpi ${dlPasca.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih vs INA-CBG</div><div class="k-val">${signedRpDelta(dlPasca.d)}</div><div class="k-sub">${dlPasca.txt} dari spending INA-CBG</div></div>
+        </div>
+        <div class="exec-cover-loci">${cards}</div>
+        <div class="map-box exec-cover-map" data-map="all"></div>
       </div>`;
-    return frame("Paparan Pimpinan: Simulasi Market Share 4 Lokus Piloting", "", body, `Data Uji Coba iDRG periode 15 Okt 2025 – 14 Okt 2026 (${capShortLabel()}). ${tarifNote}`);
+    return frame("Kasus Eksisting Lokus Piloting iDRG", "", body, `${tarifNote}`);
   }
 
   function renderExecKesimpulan() {

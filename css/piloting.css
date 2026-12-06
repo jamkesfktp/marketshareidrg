@@ -150,6 +150,26 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 .locus-card h3 { margin: 0 0 6px; font-size: 18px; color: #0f766e; }
 .locus-card .row { display: flex; justify-content: space-between; font-size: 13.5px; padding: 2px 0; border-bottom: 1px dashed #e2e8f0; }
 .locus-card .row b { font-variant-numeric: tabular-nums; }
+.exec-cover-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,28%); grid-template-rows: auto auto auto minmax(0,1fr); grid-template-areas: "base base" "title title" "sim sim" "loci map"; gap: 9px 12px; flex: 1 1 auto; min-height: 0; height: 100%; }
+.exec-cover-kpis { grid-area: base; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; }
+.exec-cover-section-title { grid-area: title; margin: 0; align-self: end; color: #087f84; font-size: 18px; line-height: 1.1; }
+.exec-cover-sim-kpis { grid-area: sim; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
+.exec-cover-layout .kpi { min-width: 0; padding: 8px 10px; border-left-width: 4px; }
+.exec-cover-layout .kpi .k-lbl { font-size: 10px; line-height: 1.2; }
+.exec-cover-layout .kpi .k-val { font-size: 19px; line-height: 1.15; white-space: nowrap; }
+.exec-cover-layout .kpi .k-sub { font-size: 10px; line-height: 1.15; }
+.exec-cover-loci { grid-area: loci; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 9px; min-width: 0; min-height: 0; }
+.exec-locus-card { min-width: 0; min-height: 0; padding: 8px 10px; border-top-width: 4px; overflow: hidden; }
+.exec-locus-card h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 15px; line-height: 1.15; margin-bottom: 5px; }
+.exec-locus-card h3 .small { white-space: nowrap; font-size: 10px; }
+.exec-locus-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: calc(100% - 23px); min-height: 0; }
+.exec-locus-columns section { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 5px 7px; background: #f2f8f7; border-radius: 6px; }
+.exec-locus-columns .exec-locus-post { background: #eef7f6; }
+.exec-locus-columns h4 { margin: 0 0 1px; color: #087f84; font-size: 10px; line-height: 1.15; text-transform: uppercase; }
+.exec-locus-columns strong { color: #23343c; font-size: 14px; line-height: 1.1; white-space: nowrap; }
+.exec-locus-columns span { color: #475569; font-size: 11px; line-height: 1.15; white-space: nowrap; }
+.exec-locus-columns b { margin-top: 3px; font-size: 10px; line-height: 1.15; }
+.exec-cover-map { grid-area: map; min-width: 0; min-height: 0; height: 100%; }
 
 /* Export offscreen stage (16:9 presentation slides 1600x900) */
 .export-stage { position: absolute; left: -100000px; top: 0; width: 1600px; }
