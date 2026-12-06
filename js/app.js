@@ -397,6 +397,7 @@
     "INFEKSI DAN PARASIT": "Infeksi & Parasit",
     "JANTUNG DAN PEMBULUH DARAH": "Jantung & Pembuluh Darah",
     "KULIT & PENYAKIT KELAMIN": "Kulit & Penyakit Kelamin",
+    "FORENSIK DAN MEDIKOLEGAL": "Kedokteran Forensik & Medikolegal",
     "LUKA BAKAR": "Luka Bakar",
     "MUSCULOSKELETAL DAN JARINGAN LUNAK": "Muskuloskeletal & Jaringan Lunak",
     "PARU DAN PERNAFASAN": "Paru & Pernafasan",
@@ -914,6 +915,18 @@
     const deltaPercent = regionalTotal[INA] ? delta / regionalTotal[INA] : 0;
     const displayCases = (value) => value ? formatNumber(value) : "—";
     const displayMoney = (value) => value ? formatMatrixMoney(value) : "—";
+    const regionalTableServices = [...new Set(data.services.filter((service) =>
+      !/^BELUM MAPPING$/i.test(String(service).trim()) && !/^FORENSIK$/i.test(String(service).trim())
+    ))];
+    if (!regionalTableServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) {
+      regionalTableServices.push("FORENSIK DAN MEDIKOLEGAL");
+    }
+    const regionalTableTotal = sumMetrics(regionalTableServices.map((service) => regionalService(service).total));
+    const regionalTableSeverity = Object.fromEntries(severityRanks.map((rank) => [
+      rank,
+      sumMetrics(regionalTableServices.map((service) => severityMetric(regionalService(service), rank)))
+    ]));
+    const unmappedServiceCases = regionalService("BELUM MAPPING").total[CASES] || 0;
 
     document.getElementById("regionalCasesSlideTitle").textContent = `Kasus Regional Per Layanan`;
     document.getElementById("regionalCasesSlide").innerHTML = `
@@ -934,6 +947,9 @@
           <span>1 Tingkat di Bawah Kompetensi RS Target</span>
         </div>
       </div>
+      <div style="margin: -4px 0 8px 12px; font-size: 11px; color: #64748b;">
+        Rincian menampilkan 24 layanan. ${formatNumber(unmappedServiceCases)} kasus pada kelompok “Belum Mapping” tidak dirinci sebagai layanan, tetapi tetap termasuk dalam total regional.
+      </div>
       <div class="existing-matrix-wrap">
         <table class="existing-matrix-table comparison-matrix-table" aria-label="Kasus Regional per layanan dan tingkat keparahan">
           <thead>
@@ -941,7 +957,7 @@
             <tr>${severityRanks.map((rank) => `<th class="comparison-other" style="border-left: 2px solid #007b83;">Kasus Regional</th><th class="comparison-other">iDRG Regional</th>`).join("")}<th class="comparison-other" style="border-left: 2px solid #007b83;">Total Kasus</th><th class="comparison-other">Total iDRG</th></tr>
           </thead>
           <tbody>
-            ${getTableServicesForTarget(target).map((service, index) => {
+            ${regionalTableServices.map((service, index) => {
               const item = regionalService(service);
               const competency = getCompetency(target, service);
               
@@ -962,10 +978,10 @@
               return `<tr><td class="matrix-no">${index + 1}</td><td class="matrix-service">${escapeHtml(formatService(service))}</td>${combinedCells}${totalCells}</tr>`;
             }).join("")}
           </tbody>
-          <tfoot><tr><td></td><td>Total D–M–U–P</td>${severityRanks.map(rank => {
-            const otherVal = severityMetric(data.regional, rank);
+          <tfoot><tr><td></td><td>Total 24 Layanan</td>${severityRanks.map(rank => {
+            const otherVal = regionalTableSeverity[rank];
             return `<td class="num comparison-other" style="border-left: 2px solid #007b83;">${displayCases(otherVal[CASES])}</td><td class="num comparison-other">${displayMoney(otherVal[IDRG])}</td>`;
-          }).join("")}<td class="num comparison-other" style="border-left: 2px solid #007b83;">${displayCases(regionalTotal[CASES])}</td><td class="num comparison-other">${displayMoney(regionalTotal[IDRG])}</td></tr></tfoot>
+          }).join("")}<td class="num comparison-other" style="border-left: 2px solid #007b83;">${displayCases(regionalTableTotal[CASES])}</td><td class="num comparison-other">${displayMoney(regionalTableTotal[IDRG])}</td></tr></tfoot>
         </table>
       </div>`;
   }
