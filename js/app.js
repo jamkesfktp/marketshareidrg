@@ -2632,14 +2632,16 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const kMadya = severityMetric(data.regional, 2)[CASES];
     const kUtama = severityMetric(data.regional, 3)[CASES];
     const kParipurna = severityMetric(data.regional, 4)[CASES];
-    const kLainnya = state.excludeUnmapped ? 0 : metric(data.regional.unclassified)[CASES];
-
     const severityRows = [
       { name: "Dasar", cases: kDasar, pct: totalCases ? (kDasar / totalCases) * 100 : 0 },
       { name: "Madya", cases: kMadya, pct: totalCases ? (kMadya / totalCases) * 100 : 0 },
       { name: "Utama", cases: kUtama, pct: totalCases ? (kUtama / totalCases) * 100 : 0 },
       { name: "Paripurna", cases: kParipurna, pct: totalCases ? (kParipurna / totalCases) * 100 : 0 },
-      { name: "Lainnya", cases: kLainnya, pct: totalCases ? (kLainnya / totalCases) * 100 : 0 }
+      ...(!state.excludeUnmapped ? [{
+        name: "Lainnya",
+        cases: metric(data.regional.unclassified)[CASES],
+        pct: totalCases ? (metric(data.regional.unclassified)[CASES] / totalCases) * 100 : 0
+      }] : [])
     ];
     const dominantSeverity = severityRows.filter((row) => row.name !== "Lainnya").sort((a, b) => b.cases - a.cases)[0] || severityRows[0];
     const topHospital = topHospitals[0] || null;
@@ -3234,7 +3236,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
         <!-- Footnote & Logo -->
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #64748b; font-style: italic; margin-top: -2px;">
-          <div>*Lainnya Adalah Kasus yang belum terdapat Mapping Kompetensi ICD</div>
+          ${state.excludeUnmapped ? "" : "<div>*Lainnya adalah kasus yang belum memiliki mapping kompetensi ICD</div>"}
           <div style="display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13.5px; color: #0891b2; font-style: normal;">
             <img src="img/logo-kemenkes.png" alt="Kemenkes" style="height: 18px;">
             <span>Kemenkes</span>
