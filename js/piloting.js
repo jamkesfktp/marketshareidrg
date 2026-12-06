@@ -36,10 +36,11 @@
   const fP = (v, d = 2) => (Number.isFinite(v) ? new Intl.NumberFormat("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v * 100) + "%" : "–");
   const fRp = (v) => {
     const n = Number(v) || 0, a = Math.abs(n), s = n < 0 ? "-" : "";
-    if (a >= 1e12) return `${s}Rp\u00a0${nf2.format(a / 1e12)}\u00a0T`;
-    if (a >= 1e9) return `${s}Rp\u00a0${nf2.format(a / 1e9)}\u00a0M`;
-    if (a >= 1e6) return `${s}Rp\u00a0${nf2.format(a / 1e6)}\u00a0Jt`;
-    return `${s}Rp\u00a0${fN(a)}`;
+    const miliar = a / 1e9;
+    const formatted = a >= 1e9
+      ? nf2.format(miliar)
+      : new Intl.NumberFormat("id-ID", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(miliar);
+    return `${s}Rp\u00a0${formatted}\u00a0Miliar`;
   };
   const fM = (v) => nf2.format((Number(v) || 0) / 1e9); // miliar
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

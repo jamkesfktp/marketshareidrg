@@ -2811,7 +2811,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     return data.hospitals || [];
   }
 
-  // Alias untuk format uang: T (triliun), M (miliar), 2 desimal
+  // Format nilai uang selalu memakai satuan miliar dengan 2 desimal.
   function formatMoneyUnit(val) {
     const numeric = Number(val) || 0;
     const absolute = Math.abs(numeric);
@@ -3023,7 +3023,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const diffRJ_M = (result.RJ.total.Total[2] - result.RJ.total.Total[1]) / 1e9;
     const pctRJ = result.RJ.total.Total[1] > 0 ? ((result.RJ.total.Total[2] - result.RJ.total.Total[1]) / result.RJ.total.Total[1]) * 100 : 0;
 
-    const diffTotal_T = (result.grand.Total[2] - result.grand.Total[1]) / 1e12;
+    const diffTotal_M = (result.grand.Total[2] - result.grand.Total[1]) / 1e9;
     const pctTotal = result.grand.Total[1] > 0 ? ((result.grand.Total[2] - result.grand.Total[1]) / result.grand.Total[1]) * 100 : 0;
 
     return {
@@ -3045,7 +3045,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       pctRI,
       diffRJ_M,
       pctRJ,
-      diffTotal_T,
+      diffTotal_M,
       pctTotal
     };
   }
@@ -3059,7 +3059,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const activeHospitals = data.hospitals || [];
     
     const metrics = computeNationalMirroringMetrics(activeHospitals);
-    const { classCounts, result, diffRI_M, pctRI, diffRJ_M, pctRJ, diffTotal_T, pctTotal } = metrics;
+    const { classCounts, result, diffRI_M, pctRI, diffRJ_M, pctRJ, diffTotal_M, pctTotal } = metrics;
     const totalActive = metrics.hospitalCount;
 
     const classes = ["A", "B", "C", "D"];
@@ -3244,9 +3244,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             💡
           </div>
           <div style="display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #334155; line-height: 1.35;">
-            <div>• Kenaikan <strong>Rawat Inap</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffRI_M >= 1000 ? (diffRI_M/1000).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' T' : diffRI_M.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' M'}</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctRI.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
-            <div>• Kenaikan <strong>Rawat Jalan</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffRJ_M.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} M</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctRJ.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
-            <div>• Kenaikan <strong>Total</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffTotal_T.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} T</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctTotal.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
+            <div>• Kenaikan <strong>Rawat Inap</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffRI_M.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} Miliar</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctRI.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
+            <div>• Kenaikan <strong>Rawat Jalan</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffRJ_M.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} Miliar</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctRJ.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
+            <div>• Kenaikan <strong>Total</strong> sebesar <span style="font-weight: 800; color: #0f766e;">${diffTotal_M.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})} Miliar</span> dengan persentase <span style="font-weight: 800; color: #0f766e;">${pctTotal.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</span></div>
           </div>
         </div>
 
@@ -3431,7 +3431,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             </div>
             <div style="display: grid; grid-template-columns: 190px 1fr; font-size: 14.5px; font-weight: 700; color: #334155;">
               <div>Pertumbuhan Net iDRG</div>
-              <div style="color: ${metrics.diffTotal_T >= 0 ? '#047857' : '#dc2626'}; font-weight: 900;">: ${metrics.diffTotal_T >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)} (${metrics.pctTotal >= 0 ? '+' : ''}${metrics.pctTotal.toFixed(2).replace('.', ',')}%)</div>
+              <div style="color: ${metrics.diffTotal_M >= 0 ? '#047857' : '#dc2626'}; font-weight: 900;">: ${metrics.diffTotal_M >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)} (${metrics.pctTotal >= 0 ? '+' : ''}${metrics.pctTotal.toFixed(2).replace('.', ',')}%)</div>
             </div>
           </div>
         </div>
@@ -3620,7 +3620,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
           <div style="background: linear-gradient(135deg, #042f2e 0%, #0f766e 100%); color: white; border-radius: 12px; padding: 8px 12px; box-shadow: 0 4px 10px rgba(15,118,110,0.25);">
             <div style="font-size: 10.5px; font-weight: 800; color: #99f6e4; text-transform: uppercase;">Net Pertumbuhan iDRG</div>
-            <div style="font-size: 17px; font-weight: 900; color: #fef08a; margin-top: 2px;">${metrics.diffTotal_T >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)}</div>
+            <div style="font-size: 17px; font-weight: 900; color: #fef08a; margin-top: 2px;">${metrics.diffTotal_M >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)}</div>
             <div style="font-size: 10px; font-weight: 700; color: #86efac;">${metrics.pctTotal >= 0 ? '+' : ''}${metrics.pctTotal.toFixed(2).replace('.', ',')}% vs INA-CBG</div>
           </div>
         </div>
@@ -3895,7 +3895,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               <!-- Selisih Nominal -->
               <div style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 4px 8px; text-align: center;">
                 <div style="font-size: 9.5px; font-weight: 700; color: #bbf7d0; text-transform: uppercase;">Selisih (Net Growth)</div>
-                <div style="font-size: 13.5px; font-weight: 900; color: #4ade80; margin-top: 1px; font-variant-numeric: tabular-nums;">${metrics.diffTotal_T >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)}</div>
+                <div style="font-size: 13.5px; font-weight: 900; color: #4ade80; margin-top: 1px; font-variant-numeric: tabular-nums;">${metrics.diffTotal_M >= 0 ? '+' : ''}${formatTableMoney(metrics.totalIdrg - metrics.totalIna)}</div>
               </div>
 
               <!-- % Kenaikan -->
@@ -10128,6 +10128,33 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         });
         document.querySelectorAll('#cityDropdown input[type="checkbox"]').forEach(cb => {
           if (includedCities.includes(cb.value.toUpperCase())) cb.checked = true;
+        });
+
+        applyFilters();
+        updateButtonLabels();
+      });
+    }
+
+    const presetJabodetabekBtn = document.getElementById("presetJabodetabekBtn");
+    if (presetJabodetabekBtn) {
+      presetJabodetabekBtn.addEventListener("click", () => {
+        const mhkT = document.getElementById("muhammadiyahFilterToggle");
+        if (mhkT) mhkT.checked = false;
+
+        const cityTerms = ["JAKARTA", "BOGOR", "DEPOK", "TANGERANG", "BEKASI"];
+        const rshsCode = "3273015";
+        const includedHospitals = originalData.hospitals.filter((hospital) =>
+          hospital.code !== rshsCode && cityTerms.some((term) => String(hospital.city || "").toUpperCase().includes(term))
+        );
+        const includedCities = new Set(includedHospitals.map((hospital) => hospital.city).filter(Boolean));
+        const includedProvinces = new Set(includedHospitals.map((hospital) => hospital.province).filter(Boolean));
+
+        document.querySelectorAll('#provDropdown input[type="checkbox"], #cityDropdown input[type="checkbox"]').forEach((cb) => { cb.checked = false; });
+        document.querySelectorAll('#provDropdown input[type="checkbox"]').forEach((cb) => {
+          if (includedProvinces.has(cb.value)) cb.checked = true;
+        });
+        document.querySelectorAll('#cityDropdown input[type="checkbox"]').forEach((cb) => {
+          if (includedCities.has(cb.value)) cb.checked = true;
         });
 
         applyFilters();
