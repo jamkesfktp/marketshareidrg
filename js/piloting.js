@@ -1137,8 +1137,7 @@
         <div class="row"><span>Eksisting → RBKP &amp; iDRG</span><b>${fN(r.totals.cases)} → ${fN(pascaK)}</b></div>
         <div class="row"><span>INA-CBG Eksisting</span><b>${fRp(r.totals.ina)}</b></div>
         <div class="row"><span>RBKP &amp; iDRG (Rp)</span><b>${fRp(pascaI)}</b></div>
-        <div class="row"><span>Selisih nominal vs INA-CBG</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)}</b></div>
-        <div class="row"><span>Selisih persentase</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${dl.txt}</b></div>
+        <div class="row"><span>Selisih vs INA-CBG</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)} <span style="font-size:11px;font-weight:700;">(${dl.txt})</span></b></div>
         <div class="row"><span>Keluar Lokus</span><b class="neg">${fN(s.tidak.cases)} (${fP(ratio(s.tidak.cases, r.totals.cases), 1)})</b></div>
       </div>`;
     }).join("");
