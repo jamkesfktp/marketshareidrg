@@ -194,7 +194,9 @@
 
     if (mode === "all") {
       D.loci.forEach((l) => svg.querySelectorAll(`[id="${l.svgGroup}"] path, [id="${l.svgGroup}"] polygon`).forEach((el) => el.setAttribute("style", "fill:#8fd3fb;stroke:#ffffff;stroke-width:1.2;")));
-      svg.setAttribute("viewBox", "0 40 2021 882");
+      // Focus on the span containing all four pilot sites so the markers and labels
+      // remain legible in the overview slide instead of shrinking into an Indonesia-wide map.
+      svg.setAttribute("viewBox", "0 250 1450 650");
       D.loci.forEach((l, i) => {
         const [x, y] = proj(l.lat, l.lng);
         const r = R.byId[l.id];
@@ -237,32 +239,7 @@
 
   // ---------- slides ----------
   function renderCover() {
-    const cards = R.loci.map((r) => {
-      const dl = delta(r.totals.ina, r.totals.idrg);
-      return `<div class="locus-card"><h3>${esc(r.locus.label)}</h3>
-        <div class="row"><span>RS aktif</span><b>${fN(r.hospitals.length)}</b></div>
-        <div class="row"><span>Total kasus</span><b>${fN(r.totals.cases)}</b></div>
-        <div class="row"><span>INA-CBG Eksisting</span><b>${fRp(r.totals.ina)}</b></div>
-        <div class="row"><span>iDRG Eksisting</span><b>${fRp(r.totals.idrg)}</b></div>
-        <div class="row"><span>Selisih nominal</span><b class="${dl.cls === "neg" ? "neg" : ""}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)}</b></div>
-        <div class="row"><span>Selisih persentase</span><b class="${dl.cls === "neg" ? "neg" : ""}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${dl.txt}</b></div>
-      </div>`;
-    }).join("");
-    const dl = delta(R.totals.ina, R.totals.idrg);
-    const body = `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,28%);gap:16px;flex:1;min-height:0;">
-        <div style="display:flex;flex-direction:column;gap:10px;min-height:0;">
-          <div class="map-box" data-map="all" style="flex:1;"></div>
-          <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
-            <div class="kpi teal"><div class="k-lbl">RS aktif 4 lokus</div><div class="k-val">${fN(R.rsCount)}</div><div class="k-sub">RS</div></div>
-            <div class="kpi"><div class="k-lbl">Total kasus</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">15 Okt 2025 – 14 Okt 2026</div></div>
-            <div class="kpi orange"><div class="k-lbl">Spending INA-CBG</div><div class="k-val">${fRp(R.totals.ina)}</div><div class="k-sub">tarif INA-CBG eksisting</div></div>
-            <div class="kpi blue"><div class="k-lbl">Spending iDRG</div><div class="k-val">${fRp(R.totals.idrg)}</div><div class="k-sub">Selisih ${signedRpDelta(dl.d)} · ${dl.txt} vs INA-CBG</div></div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">${cards}</div>
-      </div>`;
-    return frame("Kasus Eksisting Lokus Piloting iDRG", "", body, `Lokus: Kota Bandung, Kota Makassar, Kab. Muara Enim, Kab. Tulungagung. ${tarifNote}`);
+    return renderExecCover();
   }
 
   function renderProfil(r) {

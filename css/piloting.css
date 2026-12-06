@@ -150,7 +150,7 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 .locus-card h3 { margin: 0 0 6px; font-size: 18px; color: #0f766e; }
 .locus-card .row { display: flex; justify-content: space-between; font-size: 13.5px; padding: 2px 0; border-bottom: 1px dashed #e2e8f0; }
 .locus-card .row b { font-variant-numeric: tabular-nums; }
-.exec-cover-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,28%); grid-template-rows: auto auto auto minmax(0,1fr); grid-template-areas: "base base" "title title" "sim sim" "loci map"; gap: 9px 12px; flex: 1 1 auto; min-height: 0; height: 100%; }
+.exec-cover-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,36%); grid-template-rows: auto auto auto minmax(0,1fr); grid-template-areas: "base base" "title title" "sim sim" "loci map"; gap: 9px 12px; flex: 1 1 auto; min-height: 0; height: 100%; }
 .exec-cover-kpis { grid-area: base; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; }
 .exec-cover-section-title { grid-area: title; margin: 0; align-self: end; color: #087f84; font-size: 18px; line-height: 1.1; }
 .exec-cover-sim-kpis { grid-area: sim; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
