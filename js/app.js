@@ -657,8 +657,9 @@
       const targetItem = target?.services?.[service];
       const regionalItem = regionalService(service);
       const competency = getCompetency(target, service);
-      let projected = metric(targetItem?.unclassified);
-      let retained = metric(targetItem?.unclassified);
+      const unclassified = state.excludeUnmapped ? [0, 0, 0] : metric(targetItem?.unclassified);
+      let projected = [...unclassified];
+      let retained = [...unclassified];
       let captured = [0, 0, 0];
 
       const severities = severityRanks.map((rank) => {
@@ -801,7 +802,7 @@
         <article class="kpi-card is-primary"><div class="kpi-label">Total kasus regional</div><div class="kpi-value">${formatNumber(data.regional.total[CASES])}</div><div class="kpi-note">363 rumah sakit pada sumber</div></article>
         <article class="kpi-card"><div class="kpi-label">Pendapatan regional iDRG</div><div class="kpi-value">${formatMoney(data.regional.total[IDRG])}</div><div class="kpi-note">Skenario 2 workbook</div></article>
         <article class="kpi-card"><div class="kpi-label">Layanan pada workbook</div><div class="kpi-value">${data.meta.sourceServiceCount || 23}/24</div><div class="kpi-note">Tidak tersedia: ${escapeHtml((data.meta.missingServices || []).join(", ") || "—")}</div></article>
-        <article class="kpi-card"><div class="kpi-label">Belum ada kompetensi ICD</div><div class="kpi-value">${formatNumber(data.meta.unclassifiedSeverityCases)}</div><div class="kpi-note">Ditampilkan terpisah dari D–M–U–P</div></article>
+        <article class="kpi-card"><div class="kpi-label">Belum ada kompetensi ICD</div><div class="kpi-value">${formatNumber(state.excludeUnmapped ? 0 : metric(data.regional.unclassified)[CASES])}</div><div class="kpi-note">${state.excludeUnmapped ? "Dikecualikan dari perhitungan" : "Ditampilkan terpisah dari D–M–U–P"}</div></article>
       </div>
       <div class="regional-layout">
         <div class="regional-left">
@@ -10762,6 +10763,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     try {
       if (!window.domToPptx?.exportToPptx) throw new Error("Library dom-to-pptx tidak tersedia.");
 
+      // Rebuild all slide content from the active filters before cloning it for PPTX.
+      renderAll();
+
       await new Promise((resolve) => {
         const img = new Image();
         img.onload = resolve;
@@ -10943,6 +10947,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       hospitals: filteredHospitals,
       regional: computeRegionalFromHospitals(filteredHospitals)
     };
+
+    // Reapply the Level 0 exclusion after rebuilding the active filtered dataset.
+    if (state.excludeUnmapped) recalculateTotals();
     
     updateDataState();
     
@@ -11159,6 +11166,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   document.getElementById("excludeUnmappedToggle")?.addEventListener("change", (e) => {
     state.excludeUnmapped = e.target.checked;
     recalculateTotals();
+    updateDataState();
     renderAll();
   });
 

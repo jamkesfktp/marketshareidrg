@@ -20,7 +20,7 @@
     "js/idrg-map-data.js?v=20261107-clean-scatter",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261206-pptx-clean-layout"
+    "js/app.js?v=20261206-level0-export-filter"
   ];
 
   function appendScript(src) {
