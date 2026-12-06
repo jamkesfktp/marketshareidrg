@@ -8150,20 +8150,18 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               <h1 id="dynamicSlide${idx}Title">Simulasi Market Share - ${escapeHtml(service)}</h1>
               <div style="text-align:right;flex-shrink:0;min-width:290px;">
                 <div class="service-period" style="display:inline-block;white-space:nowrap;margin-bottom:6px;">Data Spending iDRG<br>periode ${DATASET_PERIODS[activeDatasetKey].periodDisplay}</div><br>
-                <div class="service-header-mirroring">Mirroring Inacbg dg<br>iDRG+KRIS</div>
               </div>
             </header>
             <div class="slide-content service-report-content">
   
               <div style="display:flex;gap:0;align-items:stretch;margin-bottom:10px;width:100%;box-sizing:border-box;">
-                <div class="service-summary" style="flex:1;display:flex;flex-wrap:nowrap;gap:10px;min-width:0;width:calc(100% - 150px);">
+                <div class="service-summary" style="flex:1;display:flex;flex-wrap:nowrap;gap:10px;min-width:0;width:100%;">
                   <div style="flex:1;width:19%;box-sizing:border-box;background-color:#f5f5f5;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-radius:2px;"><strong style="font-size:14px;color:#333;font-weight:700;">Total Kasus:</strong><b style="font-size:38px;font-weight:800;line-height:1.2;color:#128c89;white-space:nowrap;">${formatNumber(targetKasus)}</b><span style="font-size:13px;color:#777;font-weight:500;">Jumlah kasus eklaim</span></div>
                   <div style="flex:1;width:19%;box-sizing:border-box;background-color:#f5f5f5;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-radius:2px;"><strong style="font-size:14px;color:#333;font-weight:700;">Pendapatan INA CBGs:</strong><b style="font-size:38px;font-weight:800;line-height:1.2;color:#d97706;white-space:nowrap;">${formatMoneyM(targetExistingService[INA])}</b><span style="font-size:13px;color:#777;font-weight:500;">Data periode terpilih</span></div>
                   <div style="flex:1;width:19%;box-sizing:border-box;background-color:#f5f5f5;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-radius:2px;"><strong style="font-size:14px;color:#333;font-weight:700;">Pendapatan iDRG:</strong><b style="font-size:38px;font-weight:800;line-height:1.2;color:#bba62b;white-space:nowrap;">${formatMoneyM(targetExistingService[IDRG])}</b><span style="font-size:13px;color:#777;font-weight:500;">Klaim uji coba iDRG</span></div>
                   <div style="flex:1;width:19%;box-sizing:border-box;background-color:#f5f5f5;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-radius:2px;"><strong style="font-size:14px;color:#333;font-weight:700;">Selisih Pendapatan:</strong><b style="font-size:38px;font-weight:800;line-height:1.2;white-space:nowrap;">${signed(revenueDelta, formatMoneyM(Math.abs(revenueDelta)))}</b><span style="font-size:13px;color:#777;font-weight:500;">iDRG - INA CBGs</span></div>
                   <div style="flex:1;width:19%;box-sizing:border-box;background-color:#f5f5f5;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-radius:2px;"><strong style="font-size:14px;color:#333;font-weight:700;">Persentase:</strong><b style="font-size:38px;font-weight:800;line-height:1.2;white-space:nowrap;">${targetExistingService[INA] ? signed(revenueDelta, formatPercent(Math.abs(revenueDelta / targetExistingService[INA]))) : '\u2014'}</b><span style="font-size:13px;color:#777;font-weight:500;">Dari Pendapatan INACBG</span></div>
                 </div>
-                <div class="service-side-callout service-side-callout-mirroring">Mirroring<br>INA CBG<br>Dengan<br>iDRG &amp; KRIS</div>
               </div>
 
             ${(() => {
@@ -8208,10 +8206,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               </table>`;
             })()}
 
-            <div style="display:flex;gap:0;align-items:stretch;">
-              <div style="flex:1;min-width:0;">${serviceTable}</div>
-              <div class="service-side-callout service-side-callout-implementation">Penerapan<br>iDRG, RBKP,<br>dan KRIS</div>
-            </div>
+            <div style="width:100%;min-width:0;">${serviceTable}</div>
 
             <div style="display:flex;align-items:stretch;gap:0;margin-top:10px;background:#fff;border:1px solid #cbd5e1;border-radius:0;min-height:80px;width:100%;box-sizing:border-box;">
               <div class="service-recommendation-label" style="flex-shrink:0;background:#0f766e;color:#cc0000;font-size:16px;font-weight:900;padding:14px 18px;text-align:center;line-height:1.25;display:flex;align-items:center;justify-content:center;width:160px;min-width:160px;max-width:160px;box-sizing:border-box;">Rekomendasi</div>
@@ -10389,6 +10384,22 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     });
   }
 
+  function inlinePptxTableHeaderStyles(root) {
+    const isOpaque = (color) => color && color !== "transparent" && !/rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(color);
+    root.querySelectorAll("table th").forEach((cell) => {
+      const computed = getComputedStyle(cell);
+      let background = computed.backgroundColor;
+      for (let parent = cell.parentElement; !isOpaque(background) && parent; parent = parent.parentElement) {
+        background = getComputedStyle(parent).backgroundColor;
+      }
+      cell.style.color = computed.color;
+      if (isOpaque(background)) cell.style.backgroundColor = background;
+      cell.style.borderColor = computed.borderColor;
+      cell.style.borderStyle = computed.borderStyle;
+      cell.style.borderWidth = computed.borderWidth;
+    });
+  }
+
   function buildPptxExportPages() {
     const exportStage = document.createElement("div");
     exportStage.className = "pptx-export-stage";
@@ -10425,10 +10436,6 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       .pptx-export-page.is-service-reference .service-result-table thead tr { height: 52px !important; }
       .pptx-export-page.is-service-reference .service-result-table tbody tr { height: auto !important; }
       .pptx-export-page.is-service-reference .service-report-content > div:last-child > div:nth-child(2) { font-size: 23px !important; }
-      /* Fix 5: Callout bracket sizing for PPTX */
-      .pptx-export-page.is-service-reference .service-side-callout { margin-left: 30px !important; width: 100px !important; min-width: 100px !important; max-width: 100px !important; font-size: 14px !important; }
-      .pptx-export-page.is-service-reference .service-side-callout::before { font-size: 90px !important; right: calc(100% + 6px) !important; }
-      .pptx-export-page.is-service-reference .service-side-callout-implementation::before { font-size: 140px !important; }
       /* Fix 6: Td padding & vertical-align for PPTX */
       .pptx-export-page.is-service-reference .service-result-table td { padding: 6px 5px !important; vertical-align: middle !important; }
       
@@ -10484,6 +10491,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     });
 
     document.body.appendChild(exportStage);
+    inlinePptxTableHeaderStyles(exportStage);
     autoFitSlideTitles(exportStage);
     return { exportStage, pages };
   }
@@ -10707,6 +10715,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     page.appendChild(nationalClone);
     exportStage.appendChild(page);
     document.body.appendChild(exportStage);
+    inlinePptxTableHeaderStyles(exportStage);
 
     if (button) {
       button.disabled = true;

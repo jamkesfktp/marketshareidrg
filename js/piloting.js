@@ -55,6 +55,7 @@
     const arrow = d > 0 ? "▲\u00a0+" : d < 0 ? "▼\u00a0−" : "";
     return { d, p, cls: d >= 0 ? "pos" : "neg", txt: `${arrow}${fP(Math.abs(p), dec)}` };
   };
+  const signedRpDelta = (v) => `${v > 0 ? "▲ +" : v < 0 ? "▼ −" : ""}${fRp(Math.abs(v))}`;
   const signedPctArrow = (v, dec = 1) => `${v > 0 ? "▲\u00a0+" : v < 0 ? "▼\u00a0−" : ""}${fP(Math.abs(v), dec)}`;
   const fNegArrow = (v, fmt = fN) => (v > 0 ? `▼\u00a0−${fmt(v)}` : "0");
   const fPosArrow = (v, fmt = fN) => (v > 0 ? `▲\u00a0+${fmt(v)}` : "0");
@@ -119,23 +120,23 @@
     R.loci.forEach((r) => {
       const g = r.locus.label;
       const id = r.locus.id;
-      VIEWS.push({ id: `${id}-profil`, group: g, label: "Profil & Kasus Regional", render: () => renderProfil(r) });
-      VIEWS.push({ id: `${id}-kesimpulan`, group: g, label: "Kesimpulan: Kasus Eksisting vs RBKP & iDRG", render: () => renderKesimpulan(r) });
-      VIEWS.push({ id: `${id}-layanan`, group: g, label: "Kasus per 24 Layanan", render: () => renderLayanan(r) });
-      VIEWS.push({ id: `${id}-komposisi`, group: g, label: "Komposisi Kompetensi RS", render: () => renderKomposisi(r) });
+      VIEWS.push({ id: `${id}-profil`, group: g, label: "Profil & Kasus Regional", render: () => renderProfil(r), locus: id });
+      VIEWS.push({ id: `${id}-kesimpulan`, group: g, label: "Kesimpulan: Kasus Eksisting vs RBKP & iDRG", render: () => renderKesimpulan(r), locus: id });
+      VIEWS.push({ id: `${id}-layanan`, group: g, label: "Kasus per 24 Layanan", render: () => renderLayanan(r), locus: id });
+      VIEWS.push({ id: `${id}-komposisi`, group: g, label: "Komposisi Kompetensi RS", render: () => renderKomposisi(r), locus: id });
       const pages = Math.max(1, Math.ceil(r.hospitals.length / MATRIX_ROWS));
-      for (let p = 0; p < pages; p++) VIEWS.push({ id: `${id}-matriks-${p + 1}`, group: g, label: `Matriks RS × Layanan${pages > 1 ? ` (${p + 1}/${pages})` : ""}`, render: () => renderMatriks(r, p, pages) });
+      for (let p = 0; p < pages; p++) VIEWS.push({ id: `${id}-matriks-${p + 1}`, group: g, label: `Matriks RS × Layanan${pages > 1 ? ` (${p + 1}/${pages})` : ""}`, render: () => renderMatriks(r, p, pages), locus: id });
       const simulasiPages = Math.max(1, Math.ceil(r.services.length / SIMULASI_ROWS));
       for (let p = 0; p < simulasiPages; p++) VIEWS.push({ id: `${id}-simulasi-${p + 1}`, group: g, label: `Simulasi 24 Layanan${simulasiPages > 1 ? ` (${p + 1}/${simulasiPages})` : ""}`, render: () => renderSimulasi(r, p, simulasiPages), simulasi: true, locus: id });
       const marketPages = Math.max(1, Math.ceil(r.hospitals.length / MARKET_SHARE_ROWS));
-      for (let p = 0; p < marketPages; p++) VIEWS.push({ id: `${id}-marketshare-${p + 1}`, group: g, label: `Simulasi RBKP per RS${marketPages > 1 ? ` (${p + 1}/${marketPages})` : ""}`, render: () => renderMarketShareRS(r, p, marketPages) });
+      for (let p = 0; p < marketPages; p++) VIEWS.push({ id: `${id}-marketshare-${p + 1}`, group: g, label: `Simulasi RBKP per RS${marketPages > 1 ? ` (${p + 1}/${marketPages})` : ""}`, render: () => renderMarketShareRS(r, p, marketPages), locus: id });
       VIEWS.push({ id: `${id}-detail`, group: g, label: "Simulasi per Layanan", render: () => renderDetail(r), service: true, locus: id });
       const pengurangPages = Math.max(1, Math.ceil(r.services.length / SIMULASI_ROWS));
-      for (let p = 0; p < pengurangPages; p++) VIEWS.push({ id: `${id}-pengurang-${p + 1}`, group: g, label: `Pergeseran 4 Tingkat RBKP${pengurangPages > 1 ? ` (${p + 1}/${pengurangPages})` : ""}`, render: () => renderPengurang(r, p, pengurangPages) });
-      VIEWS.push({ id: `${id}-sebab-pengurang`, group: g, label: "Rincian Penyebab Pengurang", render: () => renderSebabPengurang(r) });
-      VIEWS.push({ id: `${id}-kapasitas`, group: g, label: "Lonjakan & Dampak RS (Bagi Rata)", render: () => renderKapasitas(r) });
-      VIEWS.push({ id: `${id}-pemisahan`, group: g, label: "Dampak RI vs RJ & Kepemilikan", render: () => renderLocusPemisahan(r) });
-      VIEWS.push({ id: `${id}-whatif`, group: g, label: "Simulasi What-If RS Rujukan", render: () => renderLocusWhatIf(r) });
+      for (let p = 0; p < pengurangPages; p++) VIEWS.push({ id: `${id}-pengurang-${p + 1}`, group: g, label: `Pergeseran 4 Tingkat RBKP${pengurangPages > 1 ? ` (${p + 1}/${pengurangPages})` : ""}`, render: () => renderPengurang(r, p, pengurangPages), locus: id });
+      VIEWS.push({ id: `${id}-sebab-pengurang`, group: g, label: "Rincian Penyebab Pengurang", render: () => renderSebabPengurang(r), locus: id });
+      VIEWS.push({ id: `${id}-kapasitas`, group: g, label: "Lonjakan & Dampak RS (Bagi Rata)", render: () => renderKapasitas(r), locus: id });
+      VIEWS.push({ id: `${id}-pemisahan`, group: g, label: "Dampak RI vs RJ & Kepemilikan", render: () => renderLocusPemisahan(r), locus: id });
+      VIEWS.push({ id: `${id}-whatif`, group: g, label: "Simulasi What-If RS Rujukan", render: () => renderLocusWhatIf(r), locus: id });
     });
     if (!VIEWS.find((v) => v.id === state.view)) state.view = "cover";
   }
@@ -243,7 +244,8 @@
         <div class="row"><span>Total kasus</span><b>${fN(r.totals.cases)}</b></div>
         <div class="row"><span>INA-CBG Eksisting</span><b>${fRp(r.totals.ina)}</b></div>
         <div class="row"><span>iDRG Eksisting</span><b>${fRp(r.totals.idrg)}</b></div>
-        <div class="row"><span>Selisih vs INA-CBG</span><b class="${dl.cls === "neg" ? "neg" : ""}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${dl.txt}</b></div>
+        <div class="row"><span>Selisih nominal</span><b class="${dl.cls === "neg" ? "neg" : ""}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)}</b></div>
+        <div class="row"><span>Selisih persentase</span><b class="${dl.cls === "neg" ? "neg" : ""}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${dl.txt}</b></div>
       </div>`;
     }).join("");
     const dl = delta(R.totals.ina, R.totals.idrg);
@@ -255,7 +257,7 @@
             <div class="kpi teal"><div class="k-lbl">RS aktif 4 lokus</div><div class="k-val">${fN(R.rsCount)}</div><div class="k-sub">RS</div></div>
             <div class="kpi"><div class="k-lbl">Total kasus</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">15 Okt 2025 – 14 Okt 2026</div></div>
             <div class="kpi orange"><div class="k-lbl">Spending INA-CBG</div><div class="k-val">${fRp(R.totals.ina)}</div><div class="k-sub">tarif INA-CBG eksisting</div></div>
-            <div class="kpi blue"><div class="k-lbl">Spending iDRG</div><div class="k-val">${fRp(R.totals.idrg)}</div><div class="k-sub">${dl.txt} terhadap INA-CBG</div></div>
+            <div class="kpi blue"><div class="k-lbl">Spending iDRG</div><div class="k-val">${fRp(R.totals.idrg)}</div><div class="k-sub">Selisih ${signedRpDelta(dl.d)} · ${dl.txt} vs INA-CBG</div></div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">${cards}</div>
@@ -1100,20 +1102,20 @@
       </div>
       <div>
         <div class="sec-title">2. Simulasi RBKP + Kapasitas RS (${esc(capShortLabel())}) &amp; Dampak RBKP &amp; iDRG</div>
-        <table class="pt compact" style="font-size:9.5px;">
-          <tr><th rowspan="3">Lokus</th><th rowspan="3">RS</th><th rowspan="3">Eksisting</th><th colspan="6" style="background-color:#0369a1;">Simulasi RBKP &amp; Kapasitas RS</th><th colspan="4" style="background-color:#0f766e;">RBKP &amp; iDRG di Lokus</th></tr>
+        <table class="pt compact" style="font-size:9px;">
+          <tr><th rowspan="3">Lokus</th><th rowspan="3">RS</th><th rowspan="3">Eksisting<br>(Kasus)</th><th rowspan="3" style="background-color:#854d0e;">INA-CBG Eks.<br>(M)</th><th colspan="6" style="background-color:#0369a1;">Simulasi RBKP &amp; Kapasitas RS</th><th colspan="4" style="background-color:#0f766e;">RBKP &amp; iDRG di Lokus</th></tr>
           <tr><th colspan="3" style="background-color:#0284c7;">Dalam Lokus</th><th colspan="3" style="background-color:#b91c1c;">Keluar Lokus</th><th rowspan="2" style="background-color:#0f766e;">Kasus</th><th rowspan="2" style="background-color:#0f766e;">Net %</th><th rowspan="2" style="background-color:#0f766e;">iDRG<br>(M)</th><th rowspan="2" style="background-color:#0f766e;">Pend.<br>%</th></tr>
           <tr><th style="background-color:#0284c7;">Tetap di<br>RS Asal</th><th style="background-color:#0284c7;">Beralih<br>Antar-RS</th><th style="background-color:#0f766e;">Terserap<br>di Lokus</th><th style="background-color:#b91c1c;">Belum<br>Ada RS</th><th style="background-color:#d97706;">Tdk Tamp.<br>(&gt;Kap)</th><th style="background-color:#9f1239;">Total<br>Keluar</th></tr>
           ${rows.map((r) => {
             const s = r.summary, pascaK = s.dapat.cases, pascaI = s.dapat.idrg;
             const netK = ratio(pascaK - r.totals.cases, r.totals.cases);
             const dlP = delta(r.totals.ina, pascaI, 2);
-            return `<tr><td><b>${esc(r.locus.label)}</b></td><td class="c">${r.hospitals.length}</td><td class="r">${fN(r.totals.cases)}</td>
+            return `<tr><td><b>${esc(r.locus.label)}</b></td><td class="c">${r.hospitals.length}</td><td class="r">${fN(r.totals.cases)}</td><td class="r" style="font-weight:700;color:#854d0e;">${fM(r.totals.ina)}</td>
               <td class="r">${fN(s.sesuai.cases)}</td><td class="r">${fN(s.rujuk.cases)}</td><td class="r pos">${fN(s.tertampung.cases)}</td>
               <td class="r hl">${fN(s.tanpa.cases)}</td><td class="r ${s.melebihi.cases ? "warn" : ""}">${fN(s.melebihi.cases)}</td><td class="r hl"><b>${fN(s.tidak.cases)}</b></td>
               <td class="r"><b>${fN(pascaK)}</b></td><td class="r ${pascaK >= r.totals.cases ? "pos" : "neg"}">${signedPctArrow(netK, 2)}</td><td class="r"><b>${fM(pascaI)}</b></td><td class="r ${dlP.cls}">${dlP.txt}</td></tr>`;
           }).join("")}
-          <tr class="total"><td>TOTAL 4 LOKUS</td><td class="c">${T.rsCount}</td><td class="r">${fN(T.totals.cases)}</td><td class="r">${fN(T.sesuai.cases)}</td><td class="r">${fN(T.rujuk.cases)}</td><td class="r">${fN(T.tertampung.cases)}</td><td class="r">${fN(T.tanpa.cases)}</td><td class="r">${fN(T.melebihi.cases)}</td><td class="r">${fN(T.tidak.cases)}</td><td class="r">${fN(T.pasca.cases)}</td><td class="r">${signedPctArrow(netTotK, 2)}</td><td class="r">${fM(T.pasca.idrg)}</td><td class="r">${dlTotPasca.txt}</td></tr>
+          <tr class="total"><td>TOTAL 4 LOKUS</td><td class="c">${T.rsCount}</td><td class="r">${fN(T.totals.cases)}</td><td class="r">${fM(T.totals.ina)}</td><td class="r">${fN(T.sesuai.cases)}</td><td class="r">${fN(T.rujuk.cases)}</td><td class="r">${fN(T.tertampung.cases)}</td><td class="r">${fN(T.tanpa.cases)}</td><td class="r">${fN(T.melebihi.cases)}</td><td class="r">${fN(T.tidak.cases)}</td><td class="r">${fN(T.pasca.cases)}</td><td class="r">${signedPctArrow(netTotK, 2)}</td><td class="r">${fM(T.pasca.idrg)}</td><td class="r">${dlTotPasca.txt}</td></tr>
         </table>
       </div>
       <div class="insight"><div class="ic">!</div><ul style="font-size:10.5px;line-height:1.28;">
@@ -1269,19 +1271,19 @@
           </div>
         </div>
       </div>
-      <table class="pt compact" style="font-size:9.5px;">
-        <tr><th rowspan="3">Lokus Piloting</th><th rowspan="3">RS</th><th rowspan="3">Eksisting</th><th colspan="6" style="background-color:#0369a1;">Simulasi RBKP &amp; Kapasitas RS</th><th colspan="4" style="background-color:#0f766e;">RBKP &amp; iDRG di Lokus</th></tr>
+      <table class="pt compact" style="font-size:9px;">
+        <tr><th rowspan="3">Lokus Piloting</th><th rowspan="3">RS</th><th rowspan="3">Eksisting<br>(Kasus)</th><th rowspan="3" style="background-color:#854d0e;">INA-CBG Eks.<br>(M)</th><th colspan="6" style="background-color:#0369a1;">Simulasi RBKP &amp; Kapasitas RS</th><th colspan="4" style="background-color:#0f766e;">RBKP &amp; iDRG di Lokus</th></tr>
         <tr><th colspan="3" style="background-color:#0284c7;">Dalam Lokus</th><th colspan="3" style="background-color:#b91c1c;">Keluar Lokus</th><th rowspan="2" style="background-color:#0f766e;">Kasus</th><th rowspan="2" style="background-color:#0f766e;">Net %</th><th rowspan="2" style="background-color:#0f766e;">iDRG<br>(M)</th><th rowspan="2" style="background-color:#0f766e;">Pend.<br>%</th></tr>
         <tr><th style="background-color:#0284c7;">Tetap di<br>RS Asal</th><th style="background-color:#0284c7;">Beralih<br>Antar-RS</th><th style="background-color:#0f766e;">Terserap<br>di Lokus</th><th style="background-color:#b91c1c;">Belum<br>Ada RS</th><th style="background-color:#d97706;">Tdk Tamp.<br>(&gt;Kap)</th><th style="background-color:#9f1239;">Total<br>Keluar</th></tr>
         ${T.loci.map((r) => {
           const s = r.summary, pascaK = s.dapat.cases, pascaI = s.dapat.idrg;
           const netK = ratio(pascaK - r.totals.cases, r.totals.cases);
           const dlP = delta(r.totals.ina, pascaI, 2);
-          return `<tr><td><b>${esc(r.locus.label)}</b></td><td class="c">${r.hospitals.length}</td><td class="r">${fN(r.totals.cases)}</td>
+          return `<tr><td><b>${esc(r.locus.label)}</b></td><td class="c">${r.hospitals.length}</td><td class="r">${fN(r.totals.cases)}</td><td class="r" style="font-weight:700;color:#854d0e;">${fM(r.totals.ina)}</td>
             <td class="r">${fN(s.sesuai.cases)}</td><td class="r">${fN(s.rujuk.cases)}</td><td class="r pos">${fN(s.tertampung.cases)}</td><td class="r hl">${fN(s.tanpa.cases)}</td><td class="r ${s.melebihi.cases ? "warn" : ""}">${fN(s.melebihi.cases)}</td><td class="r hl"><b>${fN(s.tidak.cases)}</b></td>
             <td class="r"><b>${fN(pascaK)}</b></td><td class="r ${pascaK >= r.totals.cases ? "pos" : "neg"}">${signedPctArrow(netK, 2)}</td><td class="r"><b>${fM(pascaI)}</b></td><td class="r ${dlP.cls}">${dlP.txt}</td></tr>`;
         }).join("")}
-        <tr class="total"><td>TOTAL 4 LOKUS</td><td class="c">${T.rsCount}</td><td class="r">${fN(T.totals.cases)}</td><td class="r">${fN(T.sesuai.cases)}</td><td class="r">${fN(T.rujuk.cases)}</td><td class="r">${fN(T.tertampung.cases)}</td><td class="r">${fN(T.tanpa.cases)}</td><td class="r">${fN(T.melebihi.cases)}</td><td class="r">${fN(T.tidak.cases)}</td><td class="r">${fN(T.pasca.cases)}</td><td class="r">${signedPctArrow(pK, 2)}</td><td class="r">${fM(T.pasca.idrg)}</td><td class="r">${delta(T.totals.ina, T.pasca.idrg, 2).txt}</td></tr>
+        <tr class="total"><td>TOTAL 4 LOKUS</td><td class="c">${T.rsCount}</td><td class="r">${fN(T.totals.cases)}</td><td class="r">${fM(T.totals.ina)}</td><td class="r">${fN(T.sesuai.cases)}</td><td class="r">${fN(T.rujuk.cases)}</td><td class="r">${fN(T.tertampung.cases)}</td><td class="r">${fN(T.tanpa.cases)}</td><td class="r">${fN(T.melebihi.cases)}</td><td class="r">${fN(T.tidak.cases)}</td><td class="r">${fN(T.pasca.cases)}</td><td class="r">${signedPctArrow(pK, 2)}</td><td class="r">${fM(T.pasca.idrg)}</td><td class="r">${delta(T.totals.ina, T.pasca.idrg, 2).txt}</td></tr>
       </table>`;
     return frame("Dampak Agregat 4 Lokus: Eksisting vs RBKP & iDRG", "", body, `${tarifNote} Total Keluar = Belum Ada RS Kompeten + Tidak Tertampung (${capShortLabel()}).`);
   }
@@ -1647,8 +1649,9 @@
     const sf = document.getElementById("serviceField");
     sf.hidden = !v.service;
     const hf = document.getElementById("hospitalField");
-    if (hf) hf.hidden = !v.simulasi;
-    if (v.simulasi) {
+    const hasLocusScope = state.mode === "tech" && Boolean(v.locus);
+    if (hf) hf.hidden = !hasLocusScope;
+    if (hasLocusScope) {
       const hsel = document.getElementById("hospitalSelect");
       const r = R.byId[v.locus];
       if (hsel && r) {
@@ -1702,6 +1705,17 @@
     t.append(message, link);
     document.body.appendChild(t);
     setTimeout(() => { URL.revokeObjectURL(url); t.remove(); }, 5 * 60 * 1000);
+  }
+
+  function inlinePptxTableHeaderStyles(root) {
+    root.querySelectorAll("table th").forEach((cell) => {
+      const computed = getComputedStyle(cell);
+      cell.style.color = computed.color;
+      cell.style.backgroundColor = computed.backgroundColor;
+      cell.style.borderColor = computed.borderColor;
+      cell.style.borderStyle = computed.borderStyle;
+      cell.style.borderWidth = computed.borderWidth;
+    });
   }
 
   async function makeWhiteLogoDataUrl(src) {
@@ -1771,6 +1785,7 @@
         background.draggable = false;
         page.prepend(background);
         stageEl.appendChild(page);
+        inlinePptxTableHeaderStyles(page);
         pages.push(page);
       };
       for (const id of ids) {
@@ -2223,8 +2238,15 @@
       show(state.view);
     });
     document.getElementById("hospitalSelect")?.addEventListener("change", (e) => {
-      state.simHospital[e.target.dataset.locus] = e.target.value || "ALL";
-      show(state.view);
+      const locusId = e.target.dataset.locus;
+      const hospitalCode = e.target.value || "ALL";
+      state.simHospital[locusId] = hospitalCode;
+      if (hospitalCode !== "ALL") {
+        const allServicesView = `${locusId}-simulasi-1`;
+        show(VIEWS.some((v) => v.id === allServicesView) ? allServicesView : state.view);
+      } else {
+        show(state.view);
+      }
     });
     document.getElementById("detailPageSelect")?.addEventListener("change", (e) => {
       state.detailPage[e.target.dataset.locus] = Number(e.target.value) || 0;
