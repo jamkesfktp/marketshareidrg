@@ -1136,7 +1136,9 @@
       return `<div class="locus-card"><h3>${esc(r.locus.label)} <span class="small muted" style="font-weight:700;">(${r.hospitals.length} RS)</span></h3>
         <div class="row"><span>Eksisting → RBKP &amp; iDRG</span><b>${fN(r.totals.cases)} → ${fN(pascaK)}</b></div>
         <div class="row"><span>INA-CBG Eksisting</span><b>${fRp(r.totals.ina)}</b></div>
-        <div class="row"><span>RBKP &amp; iDRG (Rp)</span><b>${fRp(pascaI)} <span class="${dl.cls}">(${dl.txt})</span></b></div>
+        <div class="row"><span>RBKP &amp; iDRG (Rp)</span><b>${fRp(pascaI)}</b></div>
+        <div class="row"><span>Selisih nominal vs INA-CBG</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dl.d)}</b></div>
+        <div class="row"><span>Selisih persentase</span><b class="${dl.cls}" style="color:${dl.d >= 0 ? "#15803d" : "#b91c1c"}">${dl.txt}</b></div>
         <div class="row"><span>Keluar Lokus</span><b class="neg">${fN(s.tidak.cases)} (${fP(ratio(s.tidak.cases, r.totals.cases), 1)})</b></div>
       </div>`;
     }).join("");
@@ -1149,7 +1151,7 @@
             <div class="kpi teal"><div class="k-lbl">RS & Kasus Eksisting</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">${fN(R.rsCount)} RS aktif · ${esc(capShortLabel())}</div></div>
             <div class="kpi orange"><div class="k-lbl">INA-CBG Eksisting</div><div class="k-val">${fRp(R.totals.ina)}</div><div class="k-sub">iDRG eksisting: ${fRp(R.totals.idrg)}</div></div>
             <div class="kpi green"><div class="k-lbl">RBKP &amp; iDRG (Kasus)</div><div class="k-val">${fN(R.pasca.cases)}</div><div class="k-sub">${fP(ratio(R.pasca.cases, R.totals.cases), 1)} tertangani · Keluar: ${fN(R.tidak.cases)}</div></div>
-            <div class="kpi blue"><div class="k-lbl">RBKP &amp; iDRG (Rp)</div><div class="k-val">${fRp(R.pasca.idrg)}</div><div class="k-sub">${dl.txt} vs INA-CBG eksisting</div></div>
+            <div class="kpi blue"><div class="k-lbl">RBKP &amp; iDRG (Rp)</div><div class="k-val">${fRp(R.pasca.idrg)}</div><div class="k-sub">Selisih ${signedRpDelta(dl.d)} · ${dl.txt} vs INA-CBG eksisting</div></div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">${cards}</div>
