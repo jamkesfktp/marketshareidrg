@@ -1069,7 +1069,8 @@
   function renderRekap() {
     const rows = R.loci;
     const T = R;
-    const netTotK = ratio(T.pasca.cases - T.totals.cases, T.totals.cases);
+    const netTotCaseAmount = T.pasca.cases - T.totals.cases;
+    const netTotK = ratio(netTotCaseAmount, T.totals.cases);
     const dlTotEks = delta(T.totals.ina, T.totals.idrg, 2);
     const dlTotPasca = delta(T.totals.ina, T.pasca.idrg, 2);
     const worst = [...rows].sort((a, b) => ratio(b.summary.tidak.cases, b.totals.cases) - ratio(a.summary.tidak.cases, a.totals.cases))[0];
@@ -1086,7 +1087,7 @@
         <div class="kpi green">
           <div class="k-lbl">RBKP &amp; iDRG (${esc(capShortLabel())})</div>
           <div class="k-val">${fN(T.pasca.cases)} <span style="font-size:15px;font-weight:800;color:${T.pasca.cases >= T.totals.cases ? "#15803d" : "#b91c1c"};">(${signedPctArrow(netTotK, 2)})</span></div>
-          <div class="k-sub">RBKP &amp; iDRG: <b>${fRp(T.pasca.idrg)}</b> (<span style="color:${dlTotPasca.d >= 0 ? "#15803d" : "#b91c1c"};font-weight:800;">${dlTotPasca.txt}</span> vs INA-CBG)</div>
+          <div class="k-sub">Selisih kasus: <b>${signedNumArrow(netTotCaseAmount)}</b> kasus · RBKP &amp; iDRG <b>${fRp(T.pasca.idrg)}</b> · Selisih spending <b style="color:${dlTotPasca.d >= 0 ? "#15803d" : "#b91c1c"};">${signedRpDelta(dlTotPasca.d)}</b> (${dlTotPasca.txt} vs INA-CBG)</div>
         </div>
       </div>
       <div>
@@ -1121,7 +1122,7 @@
       <div class="insight"><div class="ic">!</div><ul style="font-size:10.5px;line-height:1.28;">
         <li>Dengan ${esc(capShortLabel())}, tertangani <b>${fN(T.pasca.cases)}</b> dari <b>${fN(T.totals.cases)}</b> kasus (<b>${fP(ratio(T.pasca.cases, T.totals.cases), 2)}</b>): <b>${fN(T.sesuai.cases)}</b> tetap di RS asal + <b>${fN(T.tertampung.cases)}</b> terserap di lokus dari <b>${fN(T.rujuk.cases)}</b> kasus beralih antar-RS.</li>
         <li>Total keluar lokus mencapai <b>${fN(T.tidak.cases)}</b> kasus (Belum Ada RS Kompeten <b>${fN(T.tanpa.cases)}</b> + Tidak Tertampung &gt;Kapasitas <b>${fN(T.melebihi.cases)}</b>); rentang kapasitas +15% s.d. +20% menghasilkan keluar lokus <b>${fN(c20.tidak.cases)}</b> s.d. <b>${fN(c15.tidak.cases)}</b> kasus (${fP(ratio(c20.tidak.cases, T.totals.cases), 1)}–${fP(ratio(c15.tidak.cases, T.totals.cases), 1)}).</li>
-        <li>Rasio keluar tertinggi di <b>${esc(worst.locus.label)}</b> (${fP(ratio(worst.summary.tidak.cases, worst.totals.cases), 1)}) dan terendah di <b>${esc(best.locus.label)}</b> (${fP(ratio(best.summary.tidak.cases, best.totals.cases), 1)}); spending RBKP &amp; iDRG menjadi <b>${fRp(T.pasca.idrg)}</b> (${dlTotPasca.txt} vs INA-CBG).</li>
+        <li>Rasio keluar tertinggi di <b>${esc(worst.locus.label)}</b> (${fP(ratio(worst.summary.tidak.cases, worst.totals.cases), 1)}) dan terendah di <b>${esc(best.locus.label)}</b> (${fP(ratio(best.summary.tidak.cases, best.totals.cases), 1)}); spending RBKP &amp; iDRG menjadi <b>${fRp(T.pasca.idrg)}</b>, selisih nominal <b>${signedRpDelta(dlTotPasca.d)}</b> (${dlTotPasca.txt} vs INA-CBG).</li>
       </ul></div>`;
     return frame("Rekap Penjumlahan 4 Lokus Piloting", "", body, `RBKP & iDRG di Lokus = Tetap di RS Asal + Terserap di Lokus (${capShortLabel()}). ${tarifNote}`);
   }
@@ -1181,7 +1182,8 @@
 
   function renderExecKesimpulan() {
     const T = R;
-    const netCases = ratio(T.pasca.cases - T.totals.cases, T.totals.cases);
+    const netCasesAmount = T.pasca.cases - T.totals.cases;
+    const netCases = ratio(netCasesAmount, T.totals.cases);
     const netSpending = delta(T.totals.ina, T.pasca.idrg, 1);
     const c15 = W.byCap.cap15, c20 = W.byCap.cap20;
     const rows = T.loci.map((r) => {
@@ -1193,7 +1195,7 @@
     const body = `
       <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
         <div class="kpi teal"><div class="k-lbl">Kasus Eksisting</div><div class="k-val">${fN(T.totals.cases)}</div><div class="k-sub">4 lokus · ${fN(T.rsCount)} RS (${esc(capShortLabel())})</div></div>
-        <div class="kpi green"><div class="k-lbl">Kasus RBKP &amp; iDRG</div><div class="k-val">${fN(T.pasca.cases)}</div><div class="k-sub">Perubahan ${signedPctArrow(netCases, 1)}</div></div>
+        <div class="kpi green"><div class="k-lbl">Kasus RBKP &amp; iDRG</div><div class="k-val">${fN(T.pasca.cases)}</div><div class="k-sub">Selisih ${signedNumArrow(netCasesAmount)} kasus · ${signedPctArrow(netCases, 1)}</div></div>
         <div class="kpi blue"><div class="k-lbl">Terserap di Lokus</div><div class="k-val">${fN(T.tertampung.cases)}</div><div class="k-sub">dari ${fN(T.rujuk.cases)} beralih antar-RS (${fP(ratio(T.tertampung.cases, T.rujuk.cases), 1)})</div></div>
         <div class="kpi red"><div class="k-lbl">Total Keluar Lokus</div><div class="k-val">${fN(T.tidak.cases)}</div><div class="k-sub">Belum Ada RS ${fN(T.tanpa.cases)} + Tdk Tertampung ${fN(T.melebihi.cases)}</div></div>
       </div>
@@ -1206,7 +1208,7 @@
       <div class="insight" style="align-items:center;margin-top:6px;"><div class="ic">!</div><ul style="font-size:11px;line-height:1.28;">
         <li>Dengan mempertimbangkan kapasitas RS (${esc(capShortLabel())}), <b>${fN(T.pasca.cases)}</b> dari <b>${fN(T.totals.cases)}</b> kasus tetap tertangani di 4 lokus (${fN(T.sesuai.cases)} tetap di RS asal + ${fN(T.tertampung.cases)} terserap di lokus).</li>
         <li>Total keluar lokus sebesar <b>${fN(T.tidak.cases)} kasus</b> (${fP(ratio(T.tidak.cases, T.totals.cases), 1)}): <b>${fN(T.tanpa.cases)}</b> karena belum ada RS kompeten + <b>${fN(T.melebihi.cases)}</b> tidak tertampung kapasitas RS (rentang +15% s.d. +20%: keluar <b>${fN(c20.tidak.cases)}</b>–<b>${fN(c15.tidak.cases)}</b> kasus).</li>
-        <li>Baseline spending INA-CBG <b>${fRp(T.totals.ina)}</b> berubah menjadi <b>${fRp(T.pasca.idrg)}</b> (${netSpending.txt} terhadap INA-CBG).</li>
+        <li>Baseline spending INA-CBG <b>${fRp(T.totals.ina)}</b> berubah menjadi <b>${fRp(T.pasca.idrg)}</b>; selisih nominal <b>${signedRpDelta(netSpending.d)}</b> (${netSpending.txt} terhadap INA-CBG).</li>
       </ul></div>`;
     return frame("Kesimpulan: Kasus Eksisting vs RBKP & iDRG", "", body, `Simulasi RBKP + batas kapasitas RS (${capShortLabel()}). ${tarifNote}`);
   }
