@@ -8843,7 +8843,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       <div style="font-size: 11px; line-height: 1.5; background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px 8px; border-radius: 6px;">
         <div><strong>Total Kasus:</strong> ${formatNumber(hospital.total[0])}</div>
         <div><strong>INA-CBG:</strong> ${formatMoney(hospital.total[1])}</div>
-        <div><strong>iDRG:</strong> ${formatMoney(hospital.total[2])}</div>
+        <div><strong>iDRG:</strong> ${formatMoney(hospital.total?.[IDRG] || 0)}</div>
       </div>
       <div style="font-size: 10px; font-weight: 800; color: #2563eb; margin-top: 6px; text-align: center;">🎯 Klik untuk memilih RS Target</div>
     `;
