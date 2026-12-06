@@ -44,17 +44,17 @@
   const DATASET_PERIODS = {
     "okt_oct": {
       key: "okt_oct",
-      label: "Data 15 Okt 2025 - 15 Okt 2026 (Grouper 2026)",
-      chip: "Data 15 Okt 2025 - 15 Okt 2026",
-      periodDisplay: "15 Okt 2025 - 15 Okt 2026",
-      desc: "Sumber spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv; memuat kompetensi, jumlah kasus, dan Tarif INA-CBG."
+      label: "Data 15 Okt 2025 - 14 Okt 2026 (Grouper 2026)",
+      chip: "Data 15 Okt 2025 - 14 Okt 2026",
+      periodDisplay: "15 Okt 2025 - 14 Okt 2026",
+      desc: "Kasus dari spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv; kompetensi RS November 2026; tarif dan AF dari master 1.481 DRG."
     },
     "jan_des": {
       key: "jan_des",
       label: "Data Tahun 2025 (Jan - Des / 12 Bulan)",
       chip: "Data Tahun 2025 (Jan - Des)",
       periodDisplay: "Januari - Desember 2025",
-      desc: "Master CSV: spending_jan_des_v11_gabungan.csv"
+      desc: "Kasus: spending_jan_des_v11_gabungan.csv; kompetensi RS November 2026; tarif dan AF dari master 1.481 DRG."
     }
   };
 
@@ -71,7 +71,7 @@
     "cw_nbr_new": { index: 11, label: "CW × NBR Baru", chip: "CW × NBR Baru", desc: "Tarif dasar baru: CW × NBR Baru" },
     "cw_nbr_old": { index: 12, label: "CW × NBR Lama", chip: "CW × NBR Lama", desc: "Tarif dasar lama: CW × NBR Lama" }
   };
-  ["A", "B", "C"].forEach((nbr, offset) => {
+  ["A"].forEach((nbr) => {
     const rawKey = `cw_raw_nbr_af_${nbr.toLowerCase()}`;
     const adjustedKey = `cw_adj_nbr_af_${nbr.toLowerCase()}`;
     const initialKey = `cw_awal_nbr_af_${nbr.toLowerCase()}`;
@@ -96,25 +96,13 @@
   });
   const DEFAULT_TARIFF_BY_DATASET = { "okt_oct": "cw_adj_nbr_af_a", "jan_des": "cw_adj_nbr_af_a" };
   const NBR_DEFAULTS = {
-    A: data.meta?.nbrScenarioDefaults?.A || { RI: 8333041, RJ: 424629 },
-    B: data.meta?.nbrScenarioDefaults?.B || { RI: 8037060, RJ: 461474 },
-    C: data.meta?.nbrScenarioDefaults?.C || { RI: 8375163, RJ: 427145 }
+    A: data.meta?.nbrScenarioDefaults?.A || { RI: 8375163, RJ: 427145 }
   };
   function loadAfScenario() {
-    try { return localStorage.getItem("marketShare.tariffAfScenario") === "th10" ? "th10" : "th6"; }
-    catch (_) { return "th6"; }
+    return "utilisasi";
   }
   function loadNBRValues() {
-    try {
-      const saved = JSON.parse(localStorage.getItem("marketShare.nbrScenarioValues") || "null");
-      if (saved) {
-        return Object.fromEntries(["A", "B", "C"].map(key => [key, Object.fromEntries(["RI", "RJ"].map(service => {
-          const value = Number(saved[key]?.[service]);
-          return [service, Number.isFinite(value) && value >= 0 ? value : NBR_DEFAULTS[key][service]];
-        }))]));
-      }
-    } catch (_) { /* Use the source defaults when browser storage is unavailable. */ }
-    return Object.fromEntries(["A", "B", "C"].map(key => [key, { ...NBR_DEFAULTS[key] }]));
+    return { A: { ...NBR_DEFAULTS.A } };
   }
   function recalculateTariffVector(vector) {
     if (!Array.isArray(vector) || vector.length < 25) return;
@@ -158,7 +146,7 @@
   }
 
   function updateActiveTariff(scenarioKey) {
-    const isAllowed = key => Object.hasOwn(TARIFF_SCENARIOS, key) && /^cw_(?:raw|adj|awal)_nbr_af_[abc]$/.test(key);
+    const isAllowed = key => Object.hasOwn(TARIFF_SCENARIOS, key) && /^cw_(?:raw|adj|awal)_nbr_af_a$/.test(key);
     const resolvedKey = isAllowed(scenarioKey) ? scenarioKey : DEFAULT_TARIFF_BY_DATASET[activeDatasetKey];
     const sc = TARIFF_SCENARIOS[resolvedKey];
     state.activeTariffScenario = resolvedKey;
@@ -166,7 +154,7 @@
     REVENUE = sc.index;
 
     const labelEl = document.getElementById("activeTariffLabel");
-    const afLabel = state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%";
+    const afLabel = "AF Utilisasi (lampiran)";
     if (labelEl) labelEl.textContent = `${sc.chip} · ${afLabel}`;
 
     const descEl = document.getElementById("tariffScenarioDesc");
@@ -2037,7 +2025,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     container.querySelector("#upgradeExcelBtn")?.addEventListener("click", () => {
       if (!window.CompetencyUpgradeExcel || !window.XLSX) return alert("Modul kertas kerja Excel belum tersedia.");
       const datasetLabel = DATASET_PERIODS[activeDatasetKey]?.label || activeDatasetKey;
-      const tariffLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
+    const tariffLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · AF Utilisasi (lampiran)`;
       const provinceFilters = [...document.querySelectorAll("#provDropdown input:checked")].map((input) => input.value);
       const cityFilters = [...document.querySelectorAll("#cityDropdown input:checked")].map((input) => input.value);
       const filterDesc = [provinceFilters.length ? `Provinsi: ${provinceFilters.join(", ")}` : "Semua provinsi", cityFilters.length ? `Kab/Kota: ${cityFilters.join(", ")}` : "Semua kab/kota"].join("; ");
@@ -2326,7 +2314,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           baselineIna,
           baselineIdrg,
           datasetLabel: DATASET_PERIODS[activeDatasetKey]?.label || activeDatasetKey,
-          tariffLabel: `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`,
+          tariffLabel: `${TARIFF_SCENARIOS[state.activeTariffScenario]?.label || state.activeTariffScenario} · AF Utilisasi (lampiran)`,
           filterDescription: filters,
           sourceRelationLabel,
           competitionNote: competitionFootnote(service, targetComp, levelData, overrides)
@@ -2382,7 +2370,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const matchesSegment = (segment) => (ui.ownership === "ALL" || segment[2] === ui.ownership) && (ui.hospitalClass === "ALL" || segment[3] === ui.hospitalClass) && (ui.rawatClass === "ALL" || segment[4] === ui.rawatClass) && (ui.region === "ALL" || segment[5] === ui.region);
     // The active scenario is recalculated into slot 9 for every scatter segment.
     const scenarioMetricIndex = 9;
-    const scatterScenarioLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "(CW Asli × Adj CW) × NBR A × AF"} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
+    const scatterScenarioLabel = `${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "(CW Asli × Adj CW) × NBR A × AF"} · AF Utilisasi (lampiran)`;
     const selectedServices = ui.service === "ALL" ? services : [ui.service];
     const aggregate = new Map();
     selectedServices.forEach((service) => (scatterSource.scatterServices[service] || []).forEach((segment) => {
@@ -11032,26 +11020,13 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     renderAll();
   });
   document.getElementById("tariffAfSelect")?.addEventListener("change", (e) => {
-    state.activeTariffAF = e.target.value === "th10" ? "th10" : "th6";
-    try { localStorage.setItem("marketShare.tariffAfScenario", state.activeTariffAF); } catch (_) { /* The current page still uses the changed AF option. */ }
+    state.activeTariffAF = "utilisasi";
+    try { localStorage.setItem("marketShare.tariffAfScenario", state.activeTariffAF); } catch (_) { /* The current page still uses the selected AF. */ }
     updateActiveTariff(state.activeTariffScenario);
     renderAll();
   });
   document.querySelectorAll("[data-nbr-scenario][data-nbr-service]").forEach(input => {
     input.value = state.nbrValues[input.dataset.nbrScenario]?.[input.dataset.nbrService] ?? "";
-    input.addEventListener("change", () => {
-      const scenario = input.dataset.nbrScenario;
-      const service = input.dataset.nbrService;
-      const value = Number(input.value);
-      if (!Number.isFinite(value) || value < 0) {
-        input.value = state.nbrValues[scenario][service];
-        return;
-      }
-      state.nbrValues[scenario][service] = value;
-      try { localStorage.setItem("marketShare.nbrScenarioValues", JSON.stringify(state.nbrValues)); } catch (_) { /* The current page still uses the changed rates. */ }
-      recalculateAllTariffs();
-      applyFilters();
-    });
   });
   document.getElementById("globalSimTambahSelect")?.addEventListener("change", (e) => {
     window.globalSimScenarios = null;
@@ -11245,14 +11220,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const tariffKey = state.activeTariffScenario || "1363_full";
     const TARIFF_LABELS = {
       "cw_raw_nbr_af_a": "CW Asli × NBR A × AF",
-      "cw_raw_nbr_af_b": "CW Asli × NBR B × AF",
-      "cw_raw_nbr_af_c": "CW Asli × NBR C × AF",
       "cw_adj_nbr_af_a": "(CW Asli × Adj CW) × NBR A × AF",
-      "cw_adj_nbr_af_b": "(CW Asli × Adj CW) × NBR B × AF",
-      "cw_adj_nbr_af_c": "(CW Asli × Adj CW) × NBR C × AF",
       "cw_awal_nbr_af_a": "CW Awal × NBR A × AF",
-      "cw_awal_nbr_af_b": "CW Awal × NBR B × AF",
-      "cw_awal_nbr_af_c": "CW Awal × NBR C × AF",
       "1370_full": "iDRG 1370 - AF + AFreg + AFkep",
       "1370_afreg": "iDRG 1370 - AF + AFreg",
       "1370_af": "iDRG 1370 - AF Saja",
@@ -11265,10 +11234,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       "cw_nbr_new": "CW × NBR Baru",
       "cw_nbr_old": "CW × NBR Lama",
     };
-    const tariffLabel = `${TARIFF_LABELS[tariffKey] || tariffKey} · ${state.activeTariffAF === "th10" ? "AF TH 10%" : "AF TH 6%"}`;
+    const tariffLabel = `${TARIFF_LABELS[tariffKey] || tariffKey} · AF Utilisasi (lampiran)`;
 
     const datasetKey = (typeof activeDatasetKey !== "undefined" ? activeDatasetKey : "okt_oct");
-    const DATASET_LABELS = { "okt_oct": "Data 15 Okt 2025 - 15 Okt 2026", "jan_des": "Data Tahun 2025 (Jan - Des)" };
+    const DATASET_LABELS = { "okt_oct": "Data 15 Okt 2025 - 14 Okt 2026", "jan_des": "Data Tahun 2025 (Jan - Des)" };
     const datasetLabel = DATASET_LABELS[datasetKey] || datasetKey;
 
     let filterDesc = "Tidak ada filter (Semua RS regional)";

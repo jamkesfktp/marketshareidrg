@@ -5,10 +5,19 @@ const zlib = require('zlib');
 
 const INPUTS = {
   jan_des: process.env.JAN_DES_CSV || 'C:\\Users\\PUSBIKES-KEMKES\\Downloads\\TARIF\\Data Spending\\spending_jan_des_v11_gabungan.csv',
-  okt_oct: process.env.OKT_OKT_CSV || 'C:\\Users\\PUSBIKES-KEMKES\\Downloads\\TARIF\\spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv'
+  okt_oct: process.env.OKT_OKT_CSV || 'C:\\Users\\PUSBIKES-KEMKES\\Downloads\\spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv'
 };
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
-const NBR = { A: { RI: 8333041, RJ: 424629 }, B: { RI: 8037060, RJ: 461474 }, C: { RI: 8375163, RJ: 427145 } };
+const TARIFF_MASTER_PATH = path.join(__dirname, 'data', 'idrg-tarif-master.json');
+const COMPETENCY_PATH = path.join(__dirname, 'data', 'competencies-2026-11-02.json');
+const TARIFF_MASTER = JSON.parse(fs.readFileSync(TARIFF_MASTER_PATH, 'utf8'));
+const MASTER_ROWS = Object.values(TARIFF_MASTER.byCode || {});
+const nbrFromMaster = ptd => {
+  const values = [...new Set(MASTER_ROWS.filter(row => String(row.ptd) === ptd).map(row => Number(row.nbr)).filter(Number.isFinite))];
+  if (values.length !== 1) throw new Error(`NBR lampiran harus satu nilai untuk PTD ${ptd}; ditemukan ${values.length}.`);
+  return values[0];
+};
+const NBR = { A: { RI: nbrFromMaster('1'), RJ: nbrFromMaster('2') } };
 const AF = 1;
 const VECTOR_LENGTH = 25;
 const ZERO = () => Array(VECTOR_LENGTH).fill(0);
@@ -85,11 +94,14 @@ function sumBasis(vector, cases, tariff, ptd) {
     vector[ri ? 17 : 18] += cases * tariff.cwAdj * af6;
     vector[ri ? 19 : 20] += cases * tariff.cwAdj * af10;
   }
-  if (Number.isFinite(tariff.cwAwal)) {
+  if (Number.isFinite(tariff.cwAwalRatePerNbr)) {
+    vector[ri ? 21 : 22] += cases * tariff.cwAwalRatePerNbr;
+    vector[ri ? 23 : 24] += cases * tariff.cwAwalRatePerNbr;
+  } else if (Number.isFinite(tariff.cwAwal)) {
     vector[ri ? 21 : 22] += cases * tariff.cwAwal * af6;
     vector[ri ? 23 : 24] += cases * tariff.cwAwal * af10;
   }
-  return Boolean(tariff.hasTariff || Number.isFinite(tariff.cwAwal));
+  return Boolean(tariff.hasTariff || Number.isFinite(tariff.cwAwalRatePerNbr) || Number.isFinite(tariff.cwAwal));
 }
 function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedCases, totalCases, malformedRows) {
   const regional = { total: ZERO(), severity: {}, unclassified: ZERO(), services: {} };
@@ -109,23 +121,17 @@ function makeDataset(period, hospitals, services, rowCount, sourceFile, matchedC
   }
   return {
     meta: {
-      sourceFile, periodName: period === 'jan_des' ? 'Januari–Desember 2025' : '15 Oktober 2025–15 Oktober 2026',
+      sourceFile, periodName: period === 'jan_des' ? 'Januari–Desember 2025' : '15 Oktober 2025–14 Oktober 2026',
       periodCode: period, sourceRows: rowCount, generatedAt: new Date().toISOString(),
       defaultTargetCode: hospitals.has('3372015') ? '3372015' : hospitals.keys().next().value,
       hospitalCount: hospitals.size, sourceServiceCount: serviceSet.size,
       unmatchedTariffCases: Math.max(0, totalCases - matchedCases), matchedTariffCases: matchedCases,
-      totalCases, malformedRows, tariffFormula: 'CW Asli/CW Awal × NBR × AF TH 6%/10%; (CW Asli × Adj CW) × NBR × AF TH 6%/10%; AF=1 bila DRG tidak ditemukan', cwAwalSource: 'data/af-factors.tsv', afFactorSource: 'data/af-factors.tsv', afFallback: 1, nbrScenarioDefaults: NBR,
+      totalCases, malformedRows, tariffFormula: 'CW Asli/CW Awal × NBR A lampiran × AF Utilisasi; (CW Asli × Adj CW) × NBR A × AF Utilisasi; AF=1 bila DRG tidak ditemukan', cwAwalSource: 'data/idrg-tarif-master.json · Cost Weight', afFactorSource: 'data/idrg-tarif-master.json · Adj Faktor Utilisasi', afFallback: 1, nbrScenarioDefaults: NBR,
       competencySource: sourceFile,
       tariffScenarios: {
-        cw_raw_nbr_af_a: { index: 9, label: 'CW Asli × NBR A × AF' },
-        cw_raw_nbr_af_b: { index: 9, label: 'CW Asli × NBR B × AF' },
-        cw_raw_nbr_af_c: { index: 9, label: 'CW Asli × NBR C × AF' },
-        cw_adj_nbr_af_a: { index: 9, label: '(CW Asli × Adj CW) × NBR A × AF' },
-        cw_adj_nbr_af_b: { index: 9, label: '(CW Asli × Adj CW) × NBR B × AF' },
-        cw_adj_nbr_af_c: { index: 9, label: '(CW Asli × Adj CW) × NBR C × AF' },
-        cw_awal_nbr_af_a: { index: 9, label: 'CW Awal × NBR A × AF' },
-        cw_awal_nbr_af_b: { index: 9, label: 'CW Awal × NBR B × AF' },
-        cw_awal_nbr_af_c: { index: 9, label: 'CW Awal × NBR C × AF' }
+        cw_raw_nbr_af_a: { index: 9, label: 'CW Asli × NBR A × AF Utilisasi' },
+        cw_adj_nbr_af_a: { index: 9, label: '(CW Asli × Adj CW) × NBR A × AF Utilisasi' },
+        cw_awal_nbr_af_a: { index: 9, label: 'CW Awal × NBR A × AF Utilisasi' }
       }
     },
     severityLabels: { 1: 'Dasar', 2: 'Madya', 3: 'Utama', 4: 'Paripurna' },
@@ -150,17 +156,21 @@ function initialRates(dataset) {
   for (const h of dataset.hospitals) visit(h);
 }
 function loadAfMap() {
-  const lines = fs.readFileSync(path.join(__dirname, 'data', 'af-factors.tsv'), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
   const map = new Map();
-  for (const line of lines.slice(1)) {
-    const r = line.split('\t');
-    if (r.length < 4) continue;
-    const ptd = text(r[0]), drg = text(r[1]);
+  for (const [drg, row] of Object.entries(TARIFF_MASTER.byCode || {})) {
+    const ptd = text(row.ptd);
+    const nbrRef = number(row.nbr);
+    const tariffRef = number(row.tariff);
+    const afUtilisasi = Number.isFinite(Number(row.afUtilisasi)) ? Number(row.afUtilisasi) : AF;
     if (!ptd || !drg) continue;
     map.set(`${ptd}:${drg}`, {
-      cwAwal: text(r[2]) ? parseIndonesian(r[2]) : null,
-      afTh6: text(r[3]) ? parseIndonesian(r[3]) : AF,
-      afTh10: text(r[4]) ? parseIndonesian(r[4]) : AF
+      cwAwal: Number.isFinite(Number(row.cw)) ? Number(row.cw) : null,
+      afTh6: afUtilisasi,
+      afTh10: afUtilisasi,
+      afUtilisasi,
+      nbrRef,
+      tariffRef,
+      cwAwalRatePerNbr: nbrRef > 0 && tariffRef > 0 ? tariffRef / nbrRef : null
     });
   }
   return map;
@@ -176,7 +186,7 @@ function loadTariffMap(afMap) {
     const cwRaw = parseIndonesian(r[7]);
     const cwAdjusted = parseIndonesian(r[9]);
     const key = `${ptd}:${drg}`;
-    const af = afMap.get(key) || { afTh6: AF, afTh10: AF, cwAwal: cwRaw };
+    const af = afMap.get(key) || { afTh6: AF, afTh10: AF, afUtilisasi: AF, cwAwal: cwRaw };
     map.set(key, { ...af, cwRaw, cwAdj: cwRaw * cwAdjusted, cwAwal: Number.isFinite(af.cwAwal) ? af.cwAwal : cwRaw, hasTariff: true, afTagged: afMap.has(key) });
   }
   for (const [key, af] of afMap) {
@@ -185,10 +195,14 @@ function loadTariffMap(afMap) {
   }
   return map;
 }
-async function processCsv(period, file, tariffMap, idrgService) {
+function loadCompetencyMap() {
+  const source = JSON.parse(fs.readFileSync(COMPETENCY_PATH, 'utf8'));
+  return { source: source.source, asOf: source.asOf, hospitals: source.hospitals || {} };
+}
+async function processCsv(period, file, tariffMap, idrgService, competencyData) {
   if (!fs.existsSync(file)) throw new Error(`Input tidak ditemukan: ${file}`);
   const hospitals = new Map(), services = new Set(), scatterServices = new Map(), idrgTariffs = new Map();
-  let header = null, indices = null, rows = 0, malformedRows = 0, totalCases = 0, matchedCases = 0, afTaggedCases = 0, afFallbackCases = 0, skipNoCode = 0;
+  let header = null, indices = null, rows = 0, malformedRows = 0, totalCases = 0, matchedCases = 0, afTaggedCases = 0, afFallbackCases = 0, competencyFallbackRows = 0, competencyFallbackCases = 0, skipNoCode = 0;
   const stream = fs.createReadStream(file, { encoding: 'utf8', highWaterMark: 1024 * 1024 });
   const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
   let pendingRecord = '';
@@ -237,7 +251,7 @@ async function processCsv(period, file, tariffMap, idrgService) {
     const region = text(get('regional_2023') || get('reg_rs')).toUpperCase();
     const description = text(get('desc_idrg') || get('desc_code') || get('deskripsi_inacbg') || get('desc_inacbg'));
     if (drg) {
-      if (!idrgTariffs.has(drg)) idrgTariffs.set(drg, { description, ptd });
+      if (!idrgTariffs.has(drg)) idrgTariffs.set(drg, { description, ptd, tariff: tariff?.tariffRef || 0, cwAwal: tariff?.cwAwal || 0, afUtilisasi: tariff?.afUtilisasi ?? AF });
       let byService = scatterServices.get(svc);
       if (!byService) { byService = new Map(); scatterServices.set(svc, byService); }
       const scatterKey = [drg, ownership, hospitalClass, rawatClass, region].join('\u001f');
@@ -260,8 +274,9 @@ async function processCsv(period, file, tariffMap, idrgService) {
         segment[13] += rawAf6;
         segment[14] += rawAf10;
         segment[15] += adjustedAf10;
-        segment[16] += cases * tariff.cwAwal * af6;
-        segment[17] += cases * tariff.cwAwal * af10;
+        const cwAwalBase = cases * (Number.isFinite(tariff.cwAwalRatePerNbr) ? tariff.cwAwalRatePerNbr : tariff.cwAwal * af6);
+        segment[16] += cwAwalBase;
+        segment[17] += cwAwalBase;
         segment[9] += adjustedAf6 * NBR.A[nbrType];
       }
     }
@@ -270,7 +285,10 @@ async function processCsv(period, file, tariffMap, idrgService) {
       h = createEntity(code, text(get('nama_rs')), text(get('kelas_faskes') || get('kelas_rs')), text(get('propinsi')), text(get('kabupaten')), text(get('PEMILIK') || get('pemilik_rs') || get('pemilik_faskes')));
       hospitals.set(code, h);
     }
-    const competency = parseLevel(get('faskes_kompetensi'));
+    const competencyValue = competencyData.hospitals[code]?.[svc];
+    const hasCompetency = competencyValue !== undefined && competencyValue !== null && competencyValue !== '';
+    const competency = hasCompetency ? parseLevel(competencyValue) : 1;
+    if (!hasCompetency) { competencyFallbackRows++; competencyFallbackCases += cases; }
     const severity = parseLevel(get('klaim_kompetensi'));
     const serviceEntity = ensureService(h, svc, competency);
     serviceEntity.competency = competency || serviceEntity.competency || 0;
@@ -292,10 +310,15 @@ async function processCsv(period, file, tariffMap, idrgService) {
   dataset.meta.skippedRows = skipNoCode;
   dataset.meta.afTaggedCases = afTaggedCases;
   dataset.meta.afFallbackCases = afFallbackCases;
+  dataset.meta.competencySource = competencyData.source;
+  dataset.meta.competencyAsOf = competencyData.asOf;
+  dataset.meta.competencyFallback = 'Dasar';
+  dataset.meta.competencyFallbackRows = competencyFallbackRows;
+  dataset.meta.competencyFallbackCases = competencyFallbackCases;
   dataset.scatterServices = Object.fromEntries([...scatterServices].map(([service, groups]) => [service, [...groups.values()]]));
   dataset.idrgTariffs = Object.fromEntries(idrgTariffs);
   initialRates(dataset);
-  console.log(JSON.stringify({ period, source: path.basename(file), columns: header.length, rows, hospitals: hospitals.size, services: services.size, totalCases, matchedCases, afTaggedCases, afFallbackCases, malformedRows, skippedRows: skipNoCode }));
+  console.log(JSON.stringify({ period, source: path.basename(file), columns: header.length, rows, hospitals: hospitals.size, services: services.size, totalCases, matchedCases, afTaggedCases, afFallbackCases, competencyFallbackRows, competencyFallbackCases, malformedRows, skippedRows: skipNoCode }));
   return dataset;
 }
 async function main() {
@@ -306,8 +329,9 @@ async function main() {
   for (const [service, codes] of Object.entries(sandbox.window.idrgMapData.services || {})) for (const item of codes) idrgService.set(text(item.idrg), service);
   const afMap = loadAfMap();
   const tariffMap = loadTariffMap(afMap);
+  const competencyData = loadCompetencyMap();
   const datasets = {};
-  for (const period of ['jan_des', 'okt_oct']) datasets[period] = await processCsv(period, INPUTS[period], tariffMap, idrgService);
+  for (const period of ['jan_des', 'okt_oct']) datasets[period] = await processCsv(period, INPUTS[period], tariffMap, idrgService, competencyData);
   const payload = JSON.stringify(datasets);
   await new Promise((resolve, reject) => {
     const gzip = zlib.createGzip({ level: 9 });
