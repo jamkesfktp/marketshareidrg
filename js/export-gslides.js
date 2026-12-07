@@ -1757,6 +1757,7 @@
     var origAddSlide = pptx.addSlide.bind(pptx);
     pptx.addSlide = function () {
       var slide = origAddSlide.apply(pptx, arguments);
+      slide.addImage({ path: "img/kemenkes-ppt-background.png", x: 0, y: 0, w: 13.333, h: 7.5 });
       var origAddText = slide.addText.bind(slide);
       var origAddTable = slide.addTable.bind(slide);
       slide.addText = function (text, opts) {

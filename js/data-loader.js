@@ -18,9 +18,10 @@
     "js/global-sim-excel.js?v=202608210836",
     "js/dynamic-market-excel.js?v=20260910-simulation-insights",
     "js/idrg-map-data.js?v=20261107-clean-scatter",
+    "js/idrg-tariff-master.js?v=20261207-nov-master-tariff",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261207-miliar-spending"
+    "js/app.js?v=20261207-profile-rs-ppt-16x9-nov-competency"
   ];
 
   function appendScript(src) {
@@ -41,6 +42,9 @@
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
     const datasets = JSON.parse(await new Response(stream).text());
     if (!datasets.okt_oct || !datasets.jan_des) throw new Error("Dataset periode uji coba dan 2025 tidak lengkap.");
+    const competencyResponse = await fetch("data/competencies-2026-11-02.json?v=20261207-nov-competency-master", { cache: "no-cache" });
+    if (!competencyResponse.ok) throw new Error("Master kompetensi RS November 2026 gagal dimuat.");
+    window.marketSimulatorCompetencyMaster = await competencyResponse.json();
     window.marketSimulatorDatasets = datasets;
     window.marketSimulatorData = datasets.okt_oct;
     for (const src of scriptFiles) await appendScript(src);

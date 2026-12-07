@@ -94,7 +94,7 @@
       desc: `Tarif per DRG = CW Awal × NBR ${nbr} × AF`
     };
   });
-  const DEFAULT_TARIFF_BY_DATASET = { "okt_oct": "cw_adj_nbr_af_a", "jan_des": "cw_adj_nbr_af_a" };
+  const DEFAULT_TARIFF_BY_DATASET = { "okt_oct": "cw_awal_nbr_af_a", "jan_des": "cw_awal_nbr_af_a" };
   const NBR_DEFAULTS = {
     A: data.meta?.nbrScenarioDefaults?.A || { RI: 8375163, RJ: 427145 }
   };
@@ -146,7 +146,7 @@
   }
 
   function updateActiveTariff(scenarioKey) {
-    const isAllowed = key => Object.hasOwn(TARIFF_SCENARIOS, key) && /^cw_(?:raw|adj|awal)_nbr_af_a$/.test(key);
+    const isAllowed = key => Object.hasOwn(TARIFF_SCENARIOS, key) && key === "cw_awal_nbr_af_a";
     const resolvedKey = isAllowed(scenarioKey) ? scenarioKey : DEFAULT_TARIFF_BY_DATASET[activeDatasetKey];
     const sc = TARIFF_SCENARIOS[resolvedKey];
     state.activeTariffScenario = resolvedKey;
@@ -159,19 +159,11 @@
 
     const descEl = document.getElementById("tariffScenarioDesc");
     if (descEl) descEl.textContent = `${sc.desc}; memakai ${afLabel} sesuai DRG. Jika DRG tidak ditemukan, AF = 1,00.`;
+    const formulaEl = document.getElementById("activeTariffFormula");
+    if (formulaEl) formulaEl.textContent = "CW Awal (data terbaru) × NBR A × AF Utilisasi";
 
     recalculateAllTariffs();
 
-    const selectEl = document.getElementById("tariffScenarioSelect");
-    if (selectEl) {
-      const nbr = resolvedKey.slice(-1).toUpperCase();
-      if (selectEl.value !== nbr) selectEl.value = nbr;
-    }
-    const basisEl = document.getElementById("tariffBasisSelect");
-    if (basisEl) {
-      const basis = resolvedKey.startsWith("cw_raw_") ? "raw" : resolvedKey.startsWith("cw_awal_") ? "awal" : "adjusted";
-      if (basisEl.value !== basis) basisEl.value = basis;
-    }
     const afEl = document.getElementById("tariffAfSelect");
     if (afEl && afEl.value !== state.activeTariffAF) afEl.value = state.activeTariffAF;
   }
@@ -364,6 +356,7 @@
   };
 
   const formatNumber = (value) => numberFormatter.format(Math.round(Number(value) || 0));
+  const isUnmappedService = (service) => /^BELUM MAPPING$/i.test(String(service ?? "").trim());
   const formatSignedNumber = (value) => {
     const numeric = Math.round(Number(value) || 0);
     if (numeric === 0) return "0";
@@ -523,18 +516,35 @@
   const targetService = (service) => targetHospital()?.services?.[service] || null;
   const regionalService = (service) => data.regional.services[service] || { total: [0, 0, 0], severity: {} };
   function getCompetency(hospital, service) {
-    if (!hospital || !hospital.services || !hospital.services[service]) return 0;
-    const s = hospital.services[service];
+    if (!hospital) return 0;
+    const masterServices = window.marketSimulatorCompetencyMaster?.hospitals?.[String(hospital.code || "")];
+    if (masterServices) {
+      const requested = String(service || "").trim().toLocaleUpperCase("id-ID");
+      const normalizedRequested = requested.replace(/[^A-Z0-9]/g, "");
+      const sourceKey = Object.keys(masterServices).find((key) =>
+        key.toLocaleUpperCase("id-ID") === requested ||
+        key.toLocaleUpperCase("id-ID").replace(/[^A-Z0-9]/g, "") === normalizedRequested
+      ) || (requested.includes("FORENS") || requested.includes("MEDIKO")
+        ? Object.keys(masterServices).find((key) => /FORENSIK|MEDIKOLEGAL/i.test(key))
+        : null);
+      const masterLevel = sourceKey ? Number(masterServices[sourceKey]) : NaN;
+      if (Number.isInteger(masterLevel) && masterLevel >= 0 && masterLevel <= 4) return masterLevel;
+    }
+    const s = hospital.services?.[service];
+    if (!s) return 0;
     if (typeof s.competency === "number") return s.competency;
     if (s.competency) return Number(s.competency) || 0;
     return 0;
   }
 
   function getTableServicesForTarget(hospital) {
-    const targetHasCompetencyData = data.services.some((service) => getCompetency(hospital, service) > 0);
-    return targetHasCompetencyData
-      ? data.services.filter((service) => getCompetency(hospital, service) > 0)
-      : [...competentServiceNames];
+    const services = [...data.services];
+    if (!services.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) {
+      services.push("FORENSIK DAN MEDIKOLEGAL");
+    }
+    const uniqueServices = [...new Set(services)];
+    if (!state.excludeUnmapped) return uniqueServices;
+    return uniqueServices.filter((service) => !isUnmappedService(service) && getCompetency(hospital, service) > 0);
   }
 
   function canServeLevel(competency, level) {
@@ -623,7 +633,7 @@
 
   function computeAddressable() {
     const target = targetHospital();
-    const rows = data.services.map((service) => {
+    const rows = data.services.filter((service) => !isUnmappedService(service)).map((service) => {
       const targetItem = target?.services?.[service];
       const regionalItem = regionalService(service);
       const competency = getCompetency(target, service);
@@ -654,13 +664,13 @@
 
   function computeScenario() {
     const target = targetHospital();
-    const serviceRows = data.services.map((service) => {
+    const mappedServices = data.services.filter((service) => !isUnmappedService(service));
+    const serviceRows = mappedServices.map((service) => {
       const targetItem = target?.services?.[service];
       const regionalItem = regionalService(service);
       const competency = getCompetency(target, service);
-      const unclassified = state.excludeUnmapped ? [0, 0, 0] : metric(targetItem?.unclassified);
-      let projected = [...unclassified];
-      let retained = [...unclassified];
+      let projected = [0, 0, 0];
+      let retained = [0, 0, 0];
       let captured = [0, 0, 0];
 
       const severities = severityRanks.map((rank) => {
@@ -690,17 +700,23 @@
         };
       });
 
-      const existing = metric(targetItem?.total);
+      const total = metric(targetItem?.total);
+      const unclassified = metric(targetItem?.unclassified);
+      const existing = total.map((value, index) => Math.max(0, value - (unclassified[index] || 0)));
       const delta = projected.map((value, index) => value - existing[index]);
       return { service, competency, existing, projected, retained, captured, delta, severities };
     });
 
-    const existing = metric(target?.total);
+    const existing = sumMetrics(serviceRows.map((row) => row.existing));
     const projected = sumMetrics(serviceRows.map((row) => row.projected));
     const captured = sumMetrics(serviceRows.map((row) => row.captured));
     const retained = sumMetrics(serviceRows.map((row) => row.retained));
     const delta = projected.map((value, index) => value - existing[index]);
-    return { serviceRows, existing, projected, captured, retained, delta };
+    const regionalCases = mappedServices.reduce((sum, service) => {
+      const regionalItem = regionalService(service);
+      return sum + Math.max(0, metric(regionalItem?.total)[CASES] - metric(regionalItem?.unclassified)[CASES]);
+    }, 0);
+    return { serviceRows, existing, projected, captured, retained, delta, regionalCases };
   }
 
   function competitorsFor(service, rank) {
@@ -916,17 +932,20 @@
     const displayCases = (value) => value ? formatNumber(value) : "—";
     const displayMoney = (value) => value ? formatMatrixMoney(value) : "—";
     const regionalTableServices = [...new Set(data.services.filter((service) =>
-      !/^BELUM MAPPING$/i.test(String(service).trim()) && !/^FORENSIK$/i.test(String(service).trim())
+      !isUnmappedService(service) && !/^FORENSIK$/i.test(String(service).trim())
     ))];
     if (!regionalTableServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) {
       regionalTableServices.push("FORENSIK DAN MEDIKOLEGAL");
     }
+    const unmappedServiceName = data.services.find(isUnmappedService);
+    if (unmappedServiceName) regionalTableServices.push(unmappedServiceName);
     const regionalTableTotal = sumMetrics(regionalTableServices.map((service) => regionalService(service).total));
     const regionalTableSeverity = Object.fromEntries(severityRanks.map((rank) => [
       rank,
       sumMetrics(regionalTableServices.map((service) => severityMetric(regionalService(service), rank)))
     ]));
     const unmappedServiceCases = regionalService("BELUM MAPPING").total[CASES] || 0;
+    const unclassifiedCases = Math.max(0, regionalTotal[CASES] - regionalTableTotal[CASES]);
 
     document.getElementById("regionalCasesSlideTitle").textContent = `Kasus Regional Per Layanan`;
     document.getElementById("regionalCasesSlide").innerHTML = `
@@ -948,7 +967,7 @@
         </div>
       </div>
       <div style="margin: -4px 0 8px 12px; font-size: 11px; color: #64748b;">
-        Rincian menampilkan 24 layanan. ${formatNumber(unmappedServiceCases)} kasus pada kelompok “Belum Mapping” tidak dirinci sebagai layanan, tetapi tetap termasuk dalam total regional.
+        Rincian menampilkan ${regionalTableServices.length} baris: 24 layanan termasuk Kedokteran Forensik & Medikolegal${unmappedServiceName ? " + Belum Mapping" : ""}. Kelompok “Belum Mapping” berisi ${formatNumber(unmappedServiceCases)} kasus; ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi tidak masuk rincian layanan, tetapi tetap dihitung dalam total regional.
       </div>
       <div class="existing-matrix-wrap">
         <table class="existing-matrix-table comparison-matrix-table" aria-label="Kasus Regional per layanan dan tingkat keparahan">
@@ -978,7 +997,7 @@
               return `<tr><td class="matrix-no">${index + 1}</td><td class="matrix-service">${escapeHtml(formatService(service))}</td>${combinedCells}${totalCells}</tr>`;
             }).join("")}
           </tbody>
-          <tfoot><tr><td></td><td>Total 24 Layanan</td>${severityRanks.map(rank => {
+          <tfoot><tr><td></td><td>Total Rincian Layanan</td>${severityRanks.map(rank => {
             const otherVal = regionalTableSeverity[rank];
             return `<td class="num comparison-other" style="border-left: 2px solid #007b83;">${displayCases(otherVal[CASES])}</td><td class="num comparison-other">${displayMoney(otherVal[IDRG])}</td>`;
           }).join("")}<td class="num comparison-other" style="border-left: 2px solid #007b83;">${displayCases(regionalTableTotal[CASES])}</td><td class="num comparison-other">${displayMoney(regionalTableTotal[IDRG])}</td></tr></tfoot>
@@ -1061,7 +1080,7 @@
       } else {
         competitorCount++;
         // Hitung semua kompetensi layanan (24 layanan) di RS ini
-        data.services.forEach(svc => {
+        data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
           const hComp = getCompetency(h, svc);
           if (hComp === 1) compCountD++;
           else if (hComp === 2) compCountM++;
@@ -1072,7 +1091,8 @@
     });
     
     // Compute Regional Cases for the target service(s)
-    const activeServices = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
     const regTotalU = {cases: 0, rp: 0};
@@ -1094,7 +1114,8 @@
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const servicesToSimulate = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
       competitorCount = 0;
@@ -1117,7 +1138,7 @@
           }
         } else {
           competitorCount++;
-          data.services.forEach(svc => {
+          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -1647,7 +1668,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const activeServices = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
     const regTotalU = {cases: 0, rp: 0};
@@ -1669,7 +1691,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const servicesToSimulate = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
       competitorCount = 0;
@@ -1692,7 +1715,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.forEach(svc => {
+          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -2422,6 +2445,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   function renderIdrgMapSlide() {
     const root = document.getElementById("idrgMapWorkspace") || document.getElementById("idrgMapSlide");
     const source = window.idrgMapData;
+    const tariffMaster = window.idrgCurrentTariffs || data.idrgTariffs || {};
     if (!root) return;
     if (!source?.services) {
       root.innerHTML = '<div style="padding:30px;color:#b91c1c;font-weight:800;">Bundel PETA iDRG belum tersedia. Jalankan generator data pemetaan.</div>';
@@ -2510,7 +2534,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       const idrgSummary = new Map();
       rows.forEach((row) => { const item = idrgSummary.get(row.idrg) || { code: row.idrg, description: row.idrgDescription, cases: 0 }; item.cases += row.cases; idrgSummary.set(row.idrg, item); });
       const topIdrg = [...idrgSummary.values()].sort((a, b) => b.cases - a.cases).slice(0, 10);
-      root.innerHTML = `<div class="idrg-workspace-shell"><header class="idrg-workspace-header"><div><span class="idrg-workspace-kicker">MENU KHUSUS</span><h1>Analisis Layanan &amp; Peta iDRG</h1><p>Pilih kelompok layanan dan parameter tarif, tinjau rincian kasus teratas, lalu buka peta reklasifikasi.</p></div><button id="idrgWorkspaceClose" class="idrg-close-btn" type="button" aria-label="Tutup">×</button></header><section class="idrg-summary-filters">${filterControls}</section><section class="idrg-summary-kpis"><article><span>Total relasi</span><strong>${formatNumber(rows.length)}</strong></article><article><span>Total kasus</span><strong>${formatNumber(totalCases)}</strong></article><article><span>Kode INA-CBG</span><strong>${formatNumber(groups.length)}</strong></article><article><span>Kode iDRG</span><strong>${formatNumber(idrgSummary.size)}</strong></article></section><main class="idrg-summary-content"><section><div class="idrg-list-heading"><div><small>VERSI INA-CBG</small><h2>Top kasus layanan</h2></div><span>${escapeHtml(ui.service)}</span></div><div class="idrg-ranking-list">${topIna.map((item, index) => `<article><b>${index + 1}</b><div><strong>${escapeHtml(item.ina)}</strong><p>${escapeHtml(item.description)}</p></div><em>${formatNumber(item.cases)} kasus</em></article>`).join("")}</div></section><section><div class="idrg-list-heading idrg-heading-gold"><div><small>VERSI iDRG</small><h2>Top kasus hasil reklasifikasi</h2></div><span>${escapeHtml(ui.service)}</span></div><div class="idrg-ranking-list">${topIdrg.map((item, index) => `<article><b>${index + 1}</b><div><strong>${escapeHtml(item.code)}</strong><p>${escapeHtml(source.idrgTariffs?.[item.code]?.description || item.description)}</p></div><em>${formatNumber(item.cases)} kasus</em></article>`).join("")}</div></section></main><footer class="idrg-summary-footer"><span>Menampilkan 10 kasus terbesar sesuai filter kelompok layanan.</span><button id="idrgOpenMap" type="button">Buka Peta iDRG untuk ${escapeHtml(ui.service)} →</button></footer></div>`;
+      root.innerHTML = `<div class="idrg-workspace-shell"><header class="idrg-workspace-header"><div><span class="idrg-workspace-kicker">MENU KHUSUS</span><h1>Analisis Layanan &amp; Peta iDRG</h1><p>Pilih kelompok layanan dan parameter tarif, tinjau rincian kasus teratas, lalu buka peta reklasifikasi.</p></div><button id="idrgWorkspaceClose" class="idrg-close-btn" type="button" aria-label="Tutup">×</button></header><section class="idrg-summary-filters">${filterControls}</section><section class="idrg-summary-kpis"><article><span>Total relasi</span><strong>${formatNumber(rows.length)}</strong></article><article><span>Total kasus</span><strong>${formatNumber(totalCases)}</strong></article><article><span>Kode INA-CBG</span><strong>${formatNumber(groups.length)}</strong></article><article><span>Kode iDRG</span><strong>${formatNumber(idrgSummary.size)}</strong></article></section><main class="idrg-summary-content"><section><div class="idrg-list-heading"><div><small>VERSI INA-CBG</small><h2>Top kasus layanan</h2></div><span>${escapeHtml(ui.service)}</span></div><div class="idrg-ranking-list">${topIna.map((item, index) => `<article><b>${index + 1}</b><div><strong>${escapeHtml(item.ina)}</strong><p>${escapeHtml(item.description)}</p></div><em>${formatNumber(item.cases)} kasus</em></article>`).join("")}</div></section><section><div class="idrg-list-heading idrg-heading-gold"><div><small>VERSI iDRG</small><h2>Top kasus hasil reklasifikasi</h2></div><span>${escapeHtml(ui.service)}</span></div><div class="idrg-ranking-list">${topIdrg.map((item, index) => `<article><b>${index + 1}</b><div><strong>${escapeHtml(item.code)}</strong><p>${escapeHtml(tariffMaster?.[item.code]?.description || item.description)}</p></div><em>${formatNumber(item.cases)} kasus</em></article>`).join("")}</div></section></main><footer class="idrg-summary-footer"><span>Menampilkan 10 kasus terbesar sesuai filter kelompok layanan.</span><button id="idrgOpenMap" type="button">Buka Peta iDRG untuk ${escapeHtml(ui.service)} →</button></footer></div>`;
       const rerenderSummary = () => renderIdrgMapSlide();
       root.querySelector("#idrgMapService")?.addEventListener("change", (e) => { ui.service = e.target.value; ui.page = 0; rerenderSummary(); });
       root.querySelector("#idrgMapRegion")?.addEventListener("change", (e) => { ui.region = e.target.value; rerenderSummary(); });
@@ -2540,9 +2564,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         <div id="idrgMapCanvas" style="position:relative;flex:1;min-height:0;padding:12px 20px 8px;display:grid;grid-template-columns:minmax(0,44%) minmax(70px,12%) minmax(0,44%);gap:0;overflow:auto;align-items:start;">
           <div style="position:relative;z-index:2;"><div style="font-size:23px;font-weight:900;color:#2f6f75;margin-bottom:8px;">INA-CBG <span style="font-size:12px;color:#b42318;">(${ui.region === "ALL" ? "Rata-rata Regional 1–5" : `Tarif ${ui.region.replace('R','Regional ')}`} · ${ui.hospitalClass === "WITH_SPECIAL" ? "Dengan RS Khusus" : ui.hospitalClass === "WITHOUT_SPECIAL" ? "Tanpa RS Khusus (A–D)" : ui.hospitalClass === "RS KHUSUS" ? "Kelas Khusus" : "Kelas " + ui.hospitalClass} · ${ui.rawatClass === "ALL" ? "ALL Kelas Rawat" : ui.rawatClass.replace("KELAS", "Kelas Rawat ")} · ${ui.ownership === "ALL" ? "ALL Kepemilikan" : ui.ownership === "PEMERINTAH" ? "Pemerintah" : "Swasta"})</span></div><div style="display:flex;flex-direction:column;gap:10px;">${shown.map((group) => `<div class="idrg-source-card" data-key="${escapeHtml(`${group.ina}|${group.severity}`)}" style="display:grid;grid-template-columns:105px minmax(0,1fr) 125px;align-items:stretch;background:#ddd;border:3px solid #aaa;border-radius:5px;overflow:hidden;min-height:88px;"><div style="display:flex;align-items:center;justify-content:center;background:${sevColors[group.severity]};color:white;font-size:22px;font-weight:900;">${escapeHtml(group.ina)}</div><div style="padding:10px 12px;background:${sevColors[group.severity]};color:#fff;border-left:5px solid #aaa;font-size:16px;font-weight:850;line-height:1.25;">${escapeHtml(group.description)}<div style="font-size:10px;margin-top:5px;opacity:.9;">${sevLabels[group.severity]} · ${formatNumber(group.cases)} kasus</div></div><div style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b42318;font-size:16px;font-weight:900;padding:5px;">${money(inaTariff(group.ina))}</div></div>`).join("") || '<div style="padding:30px;color:#64748b;">Tidak ada pemetaan sesuai filter.</div>'}</div></div>
           <svg id="idrgMapArrows" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;"></svg><div></div>
-          <div style="position:relative;z-index:2;"><div style="font-size:23px;font-weight:900;color:#d68436;margin-bottom:8px;">iDRG <span style="font-size:12px;color:#b42318;">(Master Tarif Final 1.363 DRG)</span></div><div style="display:flex;flex-direction:column;gap:10px;padding-top:48px;">${targets.map((item, index) => { const ref = source.idrgTariffs?.[item.code] || {}; const bg = index % 2 ? '#d7cb42' : '#317a7e'; return `<div class="idrg-target-card" data-code="${escapeHtml(item.code)}" style="display:grid;grid-template-columns:110px minmax(0,1fr) 135px;align-items:stretch;background:#fbf9c8;border:3px solid #999;border-radius:5px;overflow:hidden;min-height:88px;"><div style="display:flex;align-items:center;justify-content:center;background:${bg};color:#fff;font-size:22px;font-weight:900;">${escapeHtml(item.code)}</div><div style="padding:10px 12px;background:${bg};color:#fff;border-left:5px solid #aaa;font-size:16px;font-weight:850;line-height:1.25;">${escapeHtml(ref.description || item.description)}<div style="font-size:10px;margin-top:5px;opacity:.9;">${formatNumber(item.cases)} kasus terpetakan</div></div><div style="display:flex;align-items:center;justify-content:center;color:#b42318;font-size:16px;font-weight:900;">${money(ref.tariff)}</div></div>`; }).join("")}</div></div>
+          <div style="position:relative;z-index:2;"><div style="font-size:23px;font-weight:900;color:#d68436;margin-bottom:8px;">iDRG <span style="font-size:12px;color:#b42318;">(Master Tarif Baru  DRG)</span></div><div style="display:flex;flex-direction:column;gap:10px;padding-top:48px;">${targets.map((item, index) => { const ref = tariffMaster?.[item.code] || {}; const bg = index % 2 ? '#d7cb42' : '#317a7e'; return `<div class="idrg-target-card" data-code="${escapeHtml(item.code)}" style="display:grid;grid-template-columns:110px minmax(0,1fr) 135px;align-items:stretch;background:#fbf9c8;border:3px solid #999;border-radius:5px;overflow:hidden;min-height:88px;"><div style="display:flex;align-items:center;justify-content:center;background:${bg};color:#fff;font-size:22px;font-weight:900;">${escapeHtml(item.code)}</div><div style="padding:10px 12px;background:${bg};color:#fff;border-left:5px solid #aaa;font-size:16px;font-weight:850;line-height:1.25;">${escapeHtml(ref.description || item.description)}<div style="font-size:10px;margin-top:5px;opacity:.9;">${formatNumber(item.cases)} kasus terpetakan</div></div><div style="display:flex;align-items:center;justify-content:center;color:#b42318;font-size:16px;font-weight:900;">${money(ref.tariff)}</div></div>`; }).join("")}</div></div>
         </div>
-        <div style="padding:7px 20px 10px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e2e8f0;"><div style="font-size:10px;color:#64748b;">Semua tujuan iDRG pada keluarga INA-CBG aktif ditampilkan. Tarif mengikuti kelas RS, kelas rawat, dan regional terpilih. Ketebalan panah mengikuti volume kasus.</div><div style="display:flex;align-items:center;gap:7px;"><button id="idrgMapPrev" ${ui.page === 0 ? "disabled" : ""}>← Sebelumnya</button><b style="font-size:11px;">${ui.page + 1} / ${maxPage + 1}</b><button id="idrgMapNext" ${ui.page >= maxPage ? "disabled" : ""}>Berikutnya →</button></div></div>
+        <div style="padding:7px 20px 10px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e2e8f0;"><div style="font-size:10px;color:#64748b;">Semua tujuan iDRG pada keluarga INA-CBG aktif ditampilkan. Tarif iDRG memakai master terbaru CW Awal × NBR A × AF Utilisasi; tarif INA-CBG mengikuti kelas, kelas rawat, dan regional.</div><div style="display:flex;align-items:center;gap:7px;"><button id="idrgMapPrev" ${ui.page === 0 ? "disabled" : ""}>← Sebelumnya</button><b style="font-size:11px;">${ui.page + 1} / ${maxPage + 1}</b><button id="idrgMapNext" ${ui.page >= maxPage ? "disabled" : ""}>Berikutnya →</button></div></div>
       </div>`;
     const rerender = () => renderIdrgMapSlide();
     root.querySelector("#idrgMapBack")?.addEventListener("click", () => { ui.view = "summary"; rerender(); });
@@ -2565,7 +2589,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         const guideRows = [
           ["KERTAS KERJA PETA iDRG"], [], ["Parameter", "Nilai"], ["Kelompok layanan", ui.service], ["Tarif INA-CBG", regionLabel], ["Cakupan Kelas RS", ui.hospitalClass === "WITH_SPECIAL" ? "Dengan RS Khusus" : ui.hospitalClass === "WITHOUT_SPECIAL" ? "Tanpa RS Khusus (A–D)" : ui.hospitalClass === "RS KHUSUS" ? "Kelas Khusus" : "Kelas " + ui.hospitalClass], ["Kelas Rawat", ui.rawatClass], ["Kepemilikan", ui.ownership],
           ["Severity", ui.severity === "ALL" ? "Semua termasuk Rawat Jalan" : ui.severity === "INPATIENT" ? "Rawat Inap Severity I–III" : sevLabels[Number(ui.severity)]], ["Pencarian", ui.search || "Semua kode/deskripsi"],
-          ["Sumber tarif iDRG", "Master final 1.363 kode iDRG yang disahkan pengguna"], ["Sumber tarif INA-CBG", "Draft Tarif 2023 Final 10012023 (2).xlsx - sheet TARIF CBGS 2022"],
+          ["Sumber tarif iDRG", "Master tarif iDRG baru: CW Awal × NBR A × AF Utilisasi"], ["Sumber tarif INA-CBG", "Draft Tarif 2023 Final 10012023 (2).xlsx - sheet TARIF CBGS 2022"],
           ["Definisi ALL Regional", "Rata-rata tarif Regional 1 sampai Regional 5 untuk kode INA-CBG yang sama."],
           ["Catatan", "Tarif INA-CBG mengikuti regional, kelas RS, kelas rawat, dan kepemilikan terpilih. Pilihan ALL menggunakan rata-rata tarif yang tersedia."],
           ["Tanggal ekspor", new Date().toLocaleString("id-ID")]
@@ -2574,9 +2598,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         XLSX.utils.book_append_sheet(workbook, guide, "00_Petunjuk");
         const exportRows = [["Kelompok Layanan", "Severity", "Kode INA-CBG", "Deskripsi INA-CBG", "Pilihan Regional", "Kelas RS", "Kelas Rawat", "Kepemilikan", "Tarif INA-CBG (Rp)", "Kode iDRG", "Deskripsi iDRG", "Tarif Final iDRG (Rp)", "Jumlah Kasus", "Selisih Tarif (Rp)", "% Selisih Tarif"]];
         rows.forEach((row, index) => {
-          const excelRow = index + 2; const inaValue = inaTariff(row.ina); const idrgValue = source.idrgTariffs?.[row.idrg]?.tariff || 0;
-          exportRows.push([ui.service, sevLabels[row.severity] || "Tanpa Severity", row.ina, row.inaDescription, regionLabel, ui.hospitalClass === "WITH_SPECIAL" ? "Dengan RS Khusus" : ui.hospitalClass === "WITHOUT_SPECIAL" ? "Tanpa RS Khusus (A–D)" : ui.hospitalClass === "RS KHUSUS" ? "Kelas Khusus" : "Kelas " + ui.hospitalClass, ui.rawatClass, ui.ownership, inaValue, row.idrg, source.idrgTariffs?.[row.idrg]?.description || row.idrgDescription, idrgValue, row.cases,
-            { t: "n", f: `L${excelRow}-I${excelRow}`, v: idrgValue - inaValue }, { t: "n", f: `IFERROR(N${excelRow}/I${excelRow},0)`, v: inaValue ? (idrgValue - inaValue) / inaValue : 0 }]);
+          const excelRow = index + 2; const inaValue = inaTariff(row.ina); const idrgRecord = tariffMaster?.[row.idrg];
+          const idrgValue = idrgRecord && Number.isFinite(Number(idrgRecord.tariff)) ? Number(idrgRecord.tariff) : null;
+          const deltaCell = idrgValue === null ? "" : { t: "n", f: `L${excelRow}-I${excelRow}`, v: idrgValue - inaValue };
+          const pctCell = idrgValue === null || !inaValue ? "" : { t: "n", f: `IFERROR(N${excelRow}/I${excelRow},0)`, v: (idrgValue - inaValue) / inaValue };
+          exportRows.push([ui.service, sevLabels[row.severity] || "Tanpa Severity", row.ina, row.inaDescription, regionLabel, ui.hospitalClass === "WITH_SPECIAL" ? "Dengan RS Khusus" : ui.hospitalClass === "WITHOUT_SPECIAL" ? "Tanpa RS Khusus (A–D)" : ui.hospitalClass === "RS KHUSUS" ? "Kelas Khusus" : "Kelas " + ui.hospitalClass, ui.rawatClass, ui.ownership, inaValue, row.idrg, tariffMaster?.[row.idrg]?.description || row.idrgDescription, idrgValue, row.cases,
+            deltaCell, pctCell]);
         });
         const sheet = XLSX.utils.aoa_to_sheet(exportRows);
         sheet["!cols"] = [{wch:34},{wch:15},{wch:17},{wch:58},{wch:22},{wch:13},{wch:15},{wch:18},{wch:20},{wch:16},{wch:58},{wch:20},{wch:16},{wch:20},{wch:17}];
@@ -2804,6 +2831,103 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     // Render unified interactive map for Slide 7/8
     renderUnifiedInteractiveMap("junwatuMapContainer", { isSlide8: true });
+  }
+
+  function renderHospitalRbkpProfileSlide() {
+    const container = document.getElementById("hospitalRbkpProfileSlide");
+    const title = document.getElementById("hospitalRbkpProfileSlideTitle");
+    const target = targetHospital();
+    if (!container || !target) return;
+
+    const levels = [1, 2, 3, 4];
+    const levelNamesLocal = { 0: "Tidak Kompeten", 1: "Dasar", 2: "Madya", 3: "Utama", 4: "Paripurna" };
+    const rows = Object.fromEntries(levels.map((rank) => [rank, { existing: 0, retained: 0, shifted: 0 }]));
+    const serviceCounts = Object.fromEntries([0, ...levels].map((rank) => [rank, 0]));
+    const profileServices = [...new Set((data.services || []).filter((service) => !isUnmappedService(service)))];
+    if (!profileServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) profileServices.push("FORENSIK DAN MEDIKOLEGAL");
+    const incompetentServices = [];
+    let existingCases = 0;
+    let retainedCases = 0;
+    let shiftedCases = 0;
+    let retainedIdrg = 0;
+
+    profileServices.forEach((service) => {
+      const serviceData = target.services?.[service];
+      const competency = getCompetency(target, service);
+      if (serviceCounts[competency] !== undefined) serviceCounts[competency]++;
+      if (competency === 0) incompetentServices.push(service);
+      levels.forEach((rank) => {
+        const item = severityMetric(serviceData, rank);
+        const cases = Number(item[CASES]) || 0;
+        const eligible = canServeLevel(competency, rank);
+        rows[rank].existing += cases;
+        existingCases += cases;
+        if (eligible) {
+          rows[rank].retained += cases;
+          retainedCases += cases;
+          retainedIdrg += Number(item[IDRG]) || 0;
+        } else {
+          rows[rank].shifted += cases;
+          shiftedCases += cases;
+        }
+      });
+    });
+
+    levels.forEach((rank) => {
+      const total = rows[rank].existing;
+      const retained = rows[rank].retained;
+      rows[rank].retentionPct = total ? (retained / total) * 100 : 0;
+    });
+    const retainedPct = existingCases ? (retainedCases / existingCases) * 100 : 0;
+    const existingCaseShare = data.regional?.total?.[CASES] ? target.total[CASES] / data.regional.total[CASES] : 0;
+    const deltaIdrgVsIna = (Number(target.total?.[IDRG]) || 0) - (Number(target.total?.[INA]) || 0);
+    const deltaPercent = target.total?.[INA] ? deltaIdrgVsIna / target.total[INA] : 0;
+    const activePeriodLabel = activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–14 Okt 2026";
+    if (title) title.textContent = `Profil RS · Eksisting dan RBKP - ${target.name}`;
+
+    const competencyCards = [1, 2, 3, 4, 0].map((rank) => {
+      const colors = { 0: "#64748b", 1: "#2563eb", 2: "#16a34a", 3: "#ea580c", 4: "#9333ea" };
+      const countColor = rank === 0 ? "#64748b" : "#0f766e";
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;background:#fff;border:1px solid #e2e8f0;"><span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:#334155;"><i style="width:9px;height:9px;border-radius:50%;background:${colors[rank]};display:inline-block;"></i>${levelNamesLocal[rank]}</span><strong style="font-size:16px;color:${countColor};">${serviceCounts[rank]} <small style="font-size:10px;color:#64748b;">layanan</small></strong></div>`;
+    }).join("");
+    const comparisonRows = levels.map((rank) => {
+      const row = rows[rank];
+      row.existingPct = existingCases ? (row.existing / existingCases) * 100 : 0;
+      return `<tr><td style="font-weight:800;">${levelNamesLocal[rank]}</td><td class="num">${formatNumber(row.existing)}</td><td class="num" style="font-weight:750;">${row.existingPct.toFixed(2).replace(".", ",")}%</td><td class="num" style="color:#087f5b;font-weight:800;">${formatNumber(row.retained)}</td><td class="num" style="color:#be123c;">${formatNumber(row.shifted)}</td><td class="num">${row.retentionPct.toFixed(1).replace(".", ",")}%</td></tr>`;
+    }).join("");
+
+    container.innerHTML = `
+      <div style="height:100%;display:flex;flex-direction:column;gap:9px;color:#1e293b;">
+        <section style="position:relative;overflow:hidden;flex:none;min-height:58px;border-radius:12px;background:linear-gradient(100deg,#0f766e,#0b4f58);color:#fff;padding:9px 16px;display:flex;align-items:center;gap:12px;">
+          <svg viewBox="0 0 120 110" role="img" aria-label="Ilustrasi rumah sakit" style="width:48px;height:44px;flex:none;"><rect x="13" y="27" width="94" height="73" rx="7" fill="#eafffa"/><path d="M5 102h110" stroke="#c5f3e9" stroke-width="6" stroke-linecap="round"/><rect x="49" y="65" width="22" height="35" rx="2" fill="#18a999"/><path d="M58 34h9v13h13v9H67v13h-9V56H45v-9h13z" fill="#0f766e"/><g fill="#86d8cb"><rect x="23" y="43" width="12" height="12" rx="2"/><rect x="85" y="43" width="12" height="12" rx="2"/><rect x="23" y="68" width="12" height="12" rx="2"/><rect x="85" y="68" width="12" height="12" rx="2"/></g></svg>
+          <div style="min-width:0;flex:1;"><div style="font-size:8px;font-weight:900;letter-spacing:.12em;color:#99f6e4;">PROFIL RUMAH SAKIT</div><h2 style="font-size:17px;line-height:1.15;margin:3px 0;color:#fff;">${escapeHtml(target.name)}</h2><div style="font-size:10px;color:#d7f5ef;">${escapeHtml(target.city || "Lokasi tidak tersedia")}${target.province ? ` · ${escapeHtml(target.province)}` : ""} · Kelas ${escapeHtml(target.class || "—")}</div></div>
+        </section>
+        <section class="existing-report-kpis" style="flex:none;gap:10px;">
+          <article class="existing-report-kpi kpi-cases"><span>Total Kasus:</span><strong>${formatNumber(target.total[CASES])}</strong><em>Jumlah kasus eklaim · ${formatPercent(existingCaseShare)} dari total regional</em></article>
+          <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG:</span><strong>${formatMoney(target.total[INA])}</strong><em>${activePeriodLabel}</em></article>
+          <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG:</span><strong>${formatMoney(target.total[IDRG])}</strong><em>CW Awal × NBR A × AF Utilisasi</em></article>
+          <article class="existing-report-kpi kpi-difference ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan:</span><strong>${formatMoney(deltaIdrgVsIna)}</strong><em>iDRG − INA-CBG</em></article>
+          <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
+        </section>
+        <section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none;">
+          <article style="padding:7px 11px;border-radius:9px;background:#ecfdf5;border-left:4px solid #059669;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#047857;">KASUS TETAP SETELAH RBKP</span><strong style="font-size:15px;color:#047857;">${formatNumber(retainedCases)} <small style="font-size:9px;font-weight:600;">(${retainedPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
+          <article style="padding:7px 11px;border-radius:9px;background:#fff1f2;border-left:4px solid #e11d48;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#be123c;">KASUS DIRUJUK KARENA KOMPETENSI</span><strong style="font-size:15px;color:#be123c;">${formatNumber(shiftedCases)}</strong></article>
+          <article style="padding:7px 11px;border-radius:9px;background:#eff6ff;border-left:4px solid #2563eb;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#1d4ed8;">iDRG PASCA RBKP</span><strong style="font-size:15px;color:#1d4ed8;">${formatMoneyUnit(retainedIdrg)}</strong></article>
+        </section>
+        <section style="display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,.85fr);gap:12px;min-height:0;flex:1;">
+          <article style="border:1px solid #dbe3ea;border-radius:13px;padding:12px 14px;background:#fff;min-height:0;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;"><div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">PERBANDINGAN KOMPETENSI KASUS</div><h3 style="margin:3px 0 0;font-size:16px;">Eksisting vs setelah aturan RBKP</h3></div><span style="font-size:10px;color:#64748b;">${formatNumber(existingCases)} kasus terpetakan</span></div>
+            <div style="overflow:hidden;border:1px solid #e2e8f0;border-radius:9px;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#0f766e;color:#fff;"><th style="padding:8px;text-align:left;">Tingkat kasus</th><th style="padding:8px;text-align:right;">Kasus Eksisting</th><th style="padding:8px;text-align:right;">% Kasus Eksisting</th><th style="padding:8px;text-align:right;">Tetap di RS</th><th style="padding:8px;text-align:right;">Dirujuk</th><th style="padding:8px;text-align:right;">Retensi RBKP</th></tr></thead><tbody>${comparisonRows}<tr style="background:#f0fdfa;font-weight:900;"><td style="padding:8px;">TOTAL RBKP</td><td class="num">${formatNumber(existingCases)}</td><td class="num">${existingCases ? "100,00%" : "0,00%"}</td><td class="num" style="color:#087f5b;">${formatNumber(retainedCases)}</td><td class="num" style="color:#be123c;">${formatNumber(shiftedCases)}</td><td class="num">${retainedPct.toFixed(1).replace(".", ",")}%</td></tr></tbody></table></div>
+            <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:10px;color:#475569;line-height:1.4;">Kasus tetap dihitung sesuai RBKP bila kompetensi RS sama dengan tingkat kasus atau satu tingkat di atasnya. Kasus level 0 dan layanan “Belum Mapping” dikecualikan.</div>
+          </article>
+          <aside style="border:1px solid #dbe3ea;border-radius:13px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:7px;">
+            <div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">KOMPOSISI KOMPETENSI RS</div><h3 style="margin:3px 0 4px;font-size:15px;">Layanan yang dimiliki</h3><div style="font-size:10px;color:#64748b;">${profileServices.length} layanan dianalisis · ${profileServices.length - serviceCounts[0]} kompeten</div></div>
+            ${competencyCards}
+            <div style="padding:8px 9px;border-radius:9px;background:#f1f5f9;color:#475569;font-size:10px;line-height:1.4;"><strong style="color:#475569;">Layanan tidak kompeten (${serviceCounts[0]}):</strong> ${incompetentServices.length ? incompetentServices.map((service) => escapeHtml(formatService(service))).join(", ") : "Tidak ada"}</div>
+            <div style="margin-top:auto;padding:9px;border-radius:9px;background:#e0f2fe;color:#164e63;font-size:10px;line-height:1.4;"><strong>Catatan simulasi</strong><br>Perhitungan ini menunjukkan kesesuaian kompetensi; belum memasukkan kapasitas tempat tidur, rujukan balik, atau tambahan kasus dari RS lain.</div>
+          </aside>
+        </section>
+      </div>`;
   }
 
   function getActiveMirroringHospitals() {
@@ -6541,14 +6665,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           <table class="assumption-table"><thead><tr><th>Keparahan</th><th>Capture external</th><th>Retensi eksisting</th></tr></thead><tbody>
             ${severityRanks.map((rank) => `<tr><td>${levelNames[rank]}</td><td><span class="input-suffix"><input class="global-rate" data-type="capture" data-rank="${rank}" type="number" min="0" max="100" step="1" value="${state.globalRates.capture[rank]}" aria-label="Capture external ${levelNames[rank]}"></span></td><td><span class="input-suffix"><input class="global-rate" data-type="retention" data-rank="${rank}" type="number" min="0" max="100" step="1" value="${state.globalRates.retention[rank]}" aria-label="Retensi eksisting ${levelNames[rank]}"></span></td></tr>`).join("")}
           </tbody></table>
-          <div class="formula-box"><strong>Proyeksi per tingkat:</strong><br>Eksisting × retensi + external pool × capture.<br><br>Kasus di atas kompetensi target tidak dipertahankan. Kasus tanpa klasifikasi ICD tetap pada baseline dan tidak dicapture.</div>
+          <div class="formula-box"><strong>Proyeksi per tingkat:</strong><br>Kasus terpetakan × retensi + external pool terpetakan × capture.<br><br>Layanan “Belum Mapping” dan kasus tanpa klasifikasi dikecualikan dari simulasi.</div>
         </article>
         <div class="simulator-main">
           <div class="kpi-grid simulator-kpis">
             <article class="kpi-card is-primary"><div class="kpi-label">Proyeksi total kasus</div><div class="kpi-value">${formatNumber(result.projected[CASES])}</div><div class="kpi-note">${formatSignedNumber(result.delta[CASES])} dari eksisting</div></article>
             <article class="kpi-card"><div class="kpi-label">Kasus hasil capture</div><div class="kpi-value">${formatNumber(result.captured[CASES])}</div><div class="kpi-note">Dari RS lain</div></article>
             <article class="kpi-card"><div class="kpi-label">Proyeksi iDRG</div><div class="kpi-value">${formatMoney(result.projected[IDRG])}</div><div class="kpi-note">${formatMoney(result.delta[IDRG])} vs eksisting</div></article>
-            <article class="kpi-card"><div class="kpi-label">Projected regional share</div><div class="kpi-value">${formatPercent(result.projected[CASES] / data.regional.total[CASES])}</div><div class="kpi-note">Eksisting ${formatPercent(target.total[CASES] / data.regional.total[CASES])}</div></article>
+            <article class="kpi-card"><div class="kpi-label">Projected regional share</div><div class="kpi-value">${formatPercent(result.regionalCases ? result.projected[CASES] / result.regionalCases : 0)}</div><div class="kpi-note">Eksisting ${formatPercent(result.regionalCases ? result.existing[CASES] / result.regionalCases : 0)}</div></article>
           </div>
           <article class="panel simulation-table-panel">
             <div class="panel-heading"><h2>Proyeksi seluruh layanan</h2><span>Klik layanan untuk melihat kompetitor dan override</span></div>
@@ -6792,7 +6916,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const activeServices = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
     const regTotalU = {cases: 0, rp: 0};
@@ -6814,7 +6939,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const servicesToSimulate = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
       competitorCount = 0;
@@ -6837,7 +6963,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.forEach(svc => {
+          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -7076,7 +7202,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const activeServices = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
     const regTotalU = {cases: 0, rp: 0};
@@ -7098,7 +7225,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const servicesToSimulate = targetServiceSelect === 'ALL' ? data.services : (data.services.includes(targetServiceSelect) ? [targetServiceSelect] : []);
+      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
       competitorCount = 0;
@@ -7121,7 +7249,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.forEach(svc => {
+          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -7472,6 +7600,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     if (!state.serviceScenarios) state.serviceScenarios = {};
     
     const availableServices = data.services
+      .filter((service) => !isUnmappedService(service))
       .sort((a, b) => {
         const casesA = target.services[a] && target.services[a].total ? target.services[a].total[CASES] : 0;
         const casesB = target.services[b] && target.services[b].total ? target.services[b].total[CASES] : 0;
@@ -7863,6 +7992,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     
     // Extract available services for the target hospital, sorted by total cases descending
     const availableServices = data.services
+      .filter((service) => !isUnmappedService(service))
       .sort((a, b) => {
         const casesA = target.services[a] && target.services[a].total ? target.services[a].total[CASES] : 0;
         const casesB = target.services[b] && target.services[b].total ? target.services[b].total[CASES] : 0;
@@ -9538,6 +9668,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     renderDynamicMarketShareSlide();
     renderIdrgMapSlide();
     renderRegionalProfileSlide();
+    renderHospitalRbkpProfileSlide();
     renderIcdCompetencySlide();
     renderMuhammadiyahMapSlide();
     renderMuhammadiyahGroupSlide();
@@ -10455,6 +10586,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     style.textContent = `
       .pptx-export-page, .pptx-export-page * { font-family: 'Century Gothic', sans-serif !important; }
       .pptx-kemenkes-logo { position: absolute; top: 16px; right: 24px; height: 48px; width: auto; z-index: 50; }
+      /* Reserve the Kemenkes corner artwork and bottom-right logo area on every exported page. */
+      .pptx-export-page .slide-heading { padding-left: 126px !important; padding-right: 230px !important; }
+      .pptx-export-page .existing-report-title { padding-left: 150px !important; padding-right: 245px !important; }
+      .pptx-export-page .existing-period-badge { margin-right: 18px !important; }
+      .pptx-export-page .service-report-header { padding-left: 150px !important; padding-right: 245px !important; }
+      .pptx-export-page .service-report-footer,
+      .pptx-export-page .pptx-export-footer,
+      .pptx-export-page .source-note { padding-right: 300px !important; }
       .pptx-export-page .kpi-value, .pptx-export-page .summary-big strong { line-height: 1.2 !important; }
       /* PowerPoint uses slightly wider font metrics than Chromium. Keep native
          objects editable while reserving enough width to prevent reflow. */
@@ -10501,7 +10640,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       if (slide) sourceSlides.push(slide);
     });
 
-    appendStaticSlides(["7", "6", "2"]);
+    appendStaticSlides(["7", "7-rbkp", "6", "2"]);
 
     // Ambil seluruh tabel simulasi berdasarkan kelasnya
     sourceSlides.push(...allSlides.filter((slide) => slide.classList.contains("service-sim-slide")));
@@ -10526,12 +10665,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       removeDuplicateExportIds(slideClone);
       slideClone.querySelectorAll("svg [font-family]").forEach((el) => el.setAttribute("font-family", "Century Gothic"));
 
-      const logo = document.createElement("img");
-      logo.src = "img/logo-kemenkes.png";
-      logo.className = "pptx-kemenkes-logo";
-
-      if (isServiceReference) page.append(slideClone);
-      else page.append(logo, slideClone);
+      const background = document.createElement("img");
+      background.src = "img/kemenkes-ppt-background.png";
+      background.className = "pptx-brand-background";
+      background.alt = "";
+      background.setAttribute("aria-hidden", "true");
+      page.append(background, slideClone);
       exportStage.appendChild(page);
       return page;
     });
@@ -10750,15 +10889,26 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const exportStage = document.createElement("div");
     exportStage.style.cssText = "position:absolute;left:-100000px;top:0;width:1920px;height:1080px;background-color:#fff;";
     const fontStyle = document.createElement("style");
-    fontStyle.textContent = ".pptx-national-export-page, .pptx-national-export-page * { font-family: 'Century Gothic', sans-serif !important; }";
+    fontStyle.textContent = `
+      .pptx-national-export-page, .pptx-national-export-page * { font-family: 'Century Gothic', sans-serif !important; }
+      .pptx-national-export-page .existing-report-title { padding-left: 150px !important; padding-right: 245px !important; }
+      .pptx-national-export-page .existing-period-badge { margin-right: 18px !important; }
+    `;
     exportStage.appendChild(fontStyle);
     const page = document.createElement("section");
     page.className = "pptx-national-export-page";
     page.style.cssText = "position:relative;width:1920px;height:1080px;overflow:hidden;background-color:#fff;";
     page.dataset.pptxNotes = "Simulasi Nasional / Data Mirroring iDRG";
+    const background = document.createElement("img");
+    background.src = "img/kemenkes-ppt-background.png";
+    background.alt = "";
+    background.setAttribute("aria-hidden", "true");
+    background.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:0;";
     const nationalClone = prepareNationalSlideClone(sourceSlide);
+    nationalClone.style.position = "relative";
+    nationalClone.style.zIndex = "1";
     nationalClone.querySelectorAll("svg [font-family]").forEach((el) => el.setAttribute("font-family", "Century Gothic"));
-    page.appendChild(nationalClone);
+    page.append(background, nationalClone);
     exportStage.appendChild(page);
     document.body.appendChild(exportStage);
     inlinePptxTableHeaderStyles(exportStage);
@@ -10769,11 +10919,19 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }
     try {
       if (!window.domToPptx?.exportToPptx) throw new Error("Library DOM-to-PPTX tidak tersedia.");
+      await new Promise((resolve) => {
+        const image = new Image();
+        image.onload = resolve;
+        image.onerror = resolve;
+        image.src = "img/kemenkes-ppt-background.png";
+      });
       if (document.fonts?.ready) await document.fonts.ready;
       await waitForExportLayout();
       const exportDate = new Date().toISOString().slice(0, 10);
       await window.domToPptx.exportToPptx(page, {
         fileName: `${getNationalSlideFileBase(sourceSlide)}-${exportDate}.pptx`,
+        width: 16,
+        height: 9,
         theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" },
         autoEmbedFonts: false,
         svgAsVector: true
@@ -10811,12 +10969,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       // Rebuild all slide content from the active filters before cloning it for PPTX.
       renderAll();
 
-      await new Promise((resolve) => {
+      await Promise.all(["img/logo-kemenkes.png", "img/kemenkes-ppt-background.png"].map((src) => new Promise((resolve) => {
         const img = new Image();
         img.onload = resolve;
         img.onerror = resolve;
-        img.src = "img/logo-kemenkes.png";
-      });
+        img.src = src;
+      })));
 
       const built = buildPptxExportPages();
       exportStage = built.exportStage;
@@ -10828,7 +10986,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       await window.domToPptx.exportToPptx(built.pages, {
         fileName: `market-share-idrg-${target.code}-${exportDate}.pptx`,
         width: 16,
-        height: 10,
+        height: 9,
         autoEmbedFonts: false,
         svgAsVector: true,
         theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" }
@@ -11067,18 +11225,6 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   }
   document.getElementById("datasetPeriodSelect")?.addEventListener("change", (e) => {
     switchDatasetPeriod(e.target.value);
-  });
-  document.getElementById("tariffScenarioSelect")?.addEventListener("change", (e) => {
-    const basis = document.getElementById("tariffBasisSelect")?.value || "adjusted";
-    const basisKey = basis === "raw" ? "raw" : basis === "awal" ? "awal" : "adj";
-    updateActiveTariff(`cw_${basisKey}_nbr_af_${String(e.target.value).toLowerCase()}`);
-    renderAll();
-  });
-  document.getElementById("tariffBasisSelect")?.addEventListener("change", (e) => {
-    const nbr = document.getElementById("tariffScenarioSelect")?.value || "A";
-    const basisKey = e.target.value === "raw" ? "raw" : e.target.value === "awal" ? "awal" : "adj";
-    updateActiveTariff(`cw_${basisKey}_nbr_af_${String(nbr).toLowerCase()}`);
-    renderAll();
   });
   document.getElementById("tariffAfSelect")?.addEventListener("change", (e) => {
     state.activeTariffAF = "utilisasi";

@@ -470,6 +470,25 @@ body.enterprise-nav-collapsed .viewport-stage { margin-left: 0; }
   overflow-y: auto !important;
 }
 .existing-report-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.hospital-rbkp-profile-slide .existing-report-kpis { gap: 14px; }
+.hospital-rbkp-profile-slide .existing-report-kpi { min-height: 118px; border: 1px solid #dbe3ea; border-radius: 11px; box-shadow: 0 5px 16px rgba(32,74,70,.07); }
+.hospital-rbkp-profile-slide { padding: 0 48px 132px !important; background: url("../img/kemenkes-ppt-background.png") center / 100% 100% no-repeat !important; }
+.hospital-rbkp-profile-slide .existing-report-title { height: 88px; margin: 0 -48px; padding: 0 64px; background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
+.hospital-rbkp-profile-slide .existing-report-title h1 { color: #087e83 !important; font-size: 40px; }
+.hospital-rbkp-profile-slide .existing-period-badge { flex-basis: 390px; color: #087e83; background: #edf8f7; border: 1px solid #c8e5e1; border-radius: 10px; font-size: 15px; }
+.hospital-rbkp-profile-slide .existing-report-content { height: calc(100% - 88px); padding: 8px 10px 28px; display: flex; overflow: hidden; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide { min-height: 0; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide h2 { font-size: 25px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide h3 { font-size: 19px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide table { font-size: 14px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide th,
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide td { padding: 9px 8px !important; font-size: 14px !important; line-height: 1.25 !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide small { font-size: 12px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide aside > div { font-size: 13px !important; line-height: 1.45 !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide aside > div > span { font-size: 14px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide aside > div strong { font-size: 15px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide > div > section:nth-child(3) span { font-size: 12px !important; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide > div > section:nth-child(3) strong { font-size: 18px !important; }
 .existing-report-kpi {
   min-width: 0;
   padding: 16px 20px 13px;
@@ -863,12 +882,14 @@ tr.is-disabled td { color: #9aa4b2; background: #fafbfc; }
 
 .pptx-export-page {
   width: 1920px;
-  height: 1200px;
+  height: 1080px;
   overflow: hidden;
   display: block;
   position: relative;
+  isolation: isolate;
   background: #fff;
 }
+.pptx-brand-background { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 
 .pptx-export-page + .pptx-export-page { margin-top: 24px; }
 /* .global-toolbar excluded from PPT export */
@@ -878,6 +899,7 @@ tr.is-disabled td { color: #9aa4b2; background: #fafbfc; }
   width: 100%;
   height: 100%;
   display: block !important;
+  background: transparent !important;
 }
 .pptx-export-page.is-service-reference .service-report-header {
   min-height: 105px;

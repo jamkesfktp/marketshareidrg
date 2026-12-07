@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulator Market Share Regional Rumah Sakit</title>
-  <link rel="stylesheet" href="css/style.css?v=20260928-service-reference-ui">
+  <link rel="stylesheet" href="css/style.css?v=20261207-profile-rs-ppt-16x9-nov-competency">
 </head>
 <body class="simulator-app app-booting">
   <div id="appBootScreen" class="app-boot-screen" role="status" aria-live="polite" aria-label="Menyiapkan aplikasi">
@@ -149,6 +149,14 @@
               <div class="existing-period-badge">Data Spending iDRG<br><strong>periode 15 Okt 2025 - 14 Okt 2026</strong></div>
             </div>
             <div id="regionalProfileSlide" class="regional-profile-content"></div>
+          </section>
+
+          <section class="slide existing-detail-slide hospital-rbkp-profile-slide" data-slide="7-rbkp" id="hospitalRbkpProfileSlideSection" aria-labelledby="hospitalRbkpProfileSlideTitle" hidden>
+            <div class="existing-report-title">
+              <h1 id="hospitalRbkpProfileSlideTitle">Profil RS · Eksisting dan RBKP</h1>
+              <div class="existing-period-badge">Data Spending iDRG<br><strong>periode 15 Okt 2025 - 14 Okt 2026</strong></div>
+            </div>
+            <div id="hospitalRbkpProfileSlide" class="existing-report-content"></div>
           </section>
 
           <section class="slide existing-detail-slide regional-cases-detail-slide" data-slide="6" aria-labelledby="regionalCasesSlideTitle" hidden>
@@ -508,14 +516,10 @@
         <span style="font-size: 12px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 5px; margin-bottom: 6px;">
           <span>💳</span> Skenario Tarif iDRG
         </span>
-        <select id="tariffScenarioSelect" class="tariff-scenario-select" aria-label="Pilih skenario tarif iDRG" style="width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; border: 1.5px solid #0d9488; background: #ffffff; font-weight: 750; font-size: 12px; color: #0f172a; cursor: pointer; outline: none; transition: all 0.2s;">
-          <option value="A" selected>NBR A</option>
-        </select>
-        <select id="tariffBasisSelect" class="tariff-scenario-select" aria-label="Pilih basis CW dan rumus AF" style="width: 100%; box-sizing: border-box; padding: 7px 10px; margin-top: 5px; border-radius: 8px; border: 1.5px solid #7c3aed; background: #ffffff; font-weight: 750; font-size: 11px; color: #0f172a; cursor: pointer; outline: none;">
-          <option value="raw">CW Asli × NBR × AF</option>
-          <option value="adjusted" selected>(CW Asli × Adj CW) × NBR × AF</option>
-          <option value="awal">CW Awal (data terbaru) × NBR × AF</option>
-        </select>
+        <div style="padding:8px 10px;border:1.5px solid #0d9488;border-radius:8px;background:#fff;font-size:12px;font-weight:800;color:#0f766e;">
+          <span style="display:block;font-size:9px;letter-spacing:.04em;color:#64748b;margin-bottom:3px;">RUMUS TARIF AKTIF</span>
+          <span id="activeTariffFormula">CW Awal (data terbaru) × NBR A × AF Utilisasi</span>
+        </div>
         <div id="tariffScenarioDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">NBR A dan AF Utilisasi mengikuti lampiran. Jika DRG tidak ditemukan, AF = 1,00.</div>
         <div style="display:grid;grid-template-columns:1fr;gap:7px;margin-top:8px;">
           <div style="padding:7px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:7px;">
@@ -608,7 +612,7 @@
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261207-miliar-spending"></script>
+  <script src="js/data-loader.js?v=20261207-nov-competency-master"></script>
   <script>
   (function initAuth() {
     const overlay = document.getElementById('loginOverlay');
