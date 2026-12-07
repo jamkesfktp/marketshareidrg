@@ -1705,42 +1705,11 @@ body.simulator-app {
 .service-rekbar-logo { width:120px; height:auto; object-fit:contain; }
 @media(max-width:700px) { .service-rekbar { flex-wrap:wrap; } .service-rekbar-text { font-size:18px; } }
 
-/* Kemenkes 16:9 stationery for every slide shown in the frontend. */
-.slide {
-  background: #fff url("../img/kemenkes-ppt-background.png") center / 100% 100% no-repeat !important;
+/* Keep the supplied 16:9 artwork on the 16:9 deck canvas, never on the
+   shorter slide viewport between the app toolbar and navigation controls. */
+.deck-shell {
+  border-top: 0;
+  background: #fff url("../img/kemenkes-ppt-background.png") center / 100% 100% no-repeat;
 }
-.slide-heading {
-  padding-left: 126px !important;
-  padding-right: 230px !important;
-}
-.slide.existing-detail-slide .existing-report-title {
-  padding-left: 150px !important;
-  padding-right: 245px !important;
-  background: transparent !important;
-  border-bottom: 0 !important;
-  box-shadow: none !important;
-}
-.slide.existing-detail-slide .existing-report-title h1 {
-  color: #087e83 !important;
-  text-shadow: none !important;
-}
-.slide.existing-detail-slide .existing-period-badge {
-  margin-right: 18px !important;
-  color: #087e83 !important;
-  background: #edf8f7 !important;
-  border: 1px solid #c8e5e1 !important;
-}
-.slide.service-reference .service-report-header {
-  padding-left: 150px !important;
-  padding-right: 245px !important;
-  background: transparent !important;
-  border-bottom: 0 !important;
-}
-.slide.service-reference .service-report-header h1 { color: #087e83 !important; }
-.slide.service-reference .service-period {
-  margin-right: 18px !important;
-  color: #087e83 !important;
-  background: #edf8f7 !important;
-  border: 1px solid #c8e5e1 !important;
-}
+.deck-shell .slide { background: transparent !important; }
 
