@@ -2846,6 +2846,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const profileServices = [...new Set((data.services || []).filter((service) => !isUnmappedService(service)))];
     if (!profileServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) profileServices.push("FORENSIK DAN MEDIKOLEGAL");
     const incompetentServices = [];
+    const totalCases = Number(target.total?.[CASES]) || 0;
     let existingCases = 0;
     let retainedCases = 0;
     let shiftedCases = 0;
@@ -2878,7 +2879,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       const retained = rows[rank].retained;
       rows[rank].retentionPct = total ? (retained / total) * 100 : 0;
     });
-    const retainedPct = existingCases ? (retainedCases / existingCases) * 100 : 0;
+    const outsideRbkpCases = Math.max(0, totalCases - existingCases);
+    const outsideRbkpPct = totalCases ? (outsideRbkpCases / totalCases) * 100 : 0;
+    const shiftedPct = totalCases ? (shiftedCases / totalCases) * 100 : 0;
+    const retainedPct = totalCases ? (retainedCases / totalCases) * 100 : 0;
     const existingCaseShare = data.regional?.total?.[CASES] ? target.total[CASES] / data.regional.total[CASES] : 0;
     const deltaIdrgVsIna = (Number(target.total?.[IDRG]) || 0) - (Number(target.total?.[INA]) || 0);
     const deltaPercent = target.total?.[INA] ? deltaIdrgVsIna / target.total[INA] : 0;
@@ -2892,7 +2896,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }).join("");
     const comparisonRows = levels.map((rank) => {
       const row = rows[rank];
-      row.existingPct = existingCases ? (row.existing / existingCases) * 100 : 0;
+      row.existingPct = totalCases ? (row.existing / totalCases) * 100 : 0;
       return `<tr><td style="font-weight:800;">${levelNamesLocal[rank]}</td><td class="num">${formatNumber(row.existing)}</td><td class="num" style="font-weight:750;">${row.existingPct.toFixed(2).replace(".", ",")}%</td><td class="num" style="color:#087f5b;font-weight:800;">${formatNumber(row.retained)}</td><td class="num" style="color:#be123c;">${formatNumber(row.shifted)}</td><td class="num">${row.retentionPct.toFixed(1).replace(".", ",")}%</td></tr>`;
     }).join("");
 
@@ -2909,16 +2913,17 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           <article class="existing-report-kpi kpi-difference ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan:</span><strong>${formatMoney(deltaIdrgVsIna)}</strong><em>iDRG − INA-CBG</em></article>
           <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
         </section>
-        <section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none;">
+        <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none;">
           <article style="padding:7px 11px;border-radius:9px;background:#ecfdf5;border-left:4px solid #059669;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#047857;">KASUS TETAP SETELAH RBKP</span><strong style="font-size:15px;color:#047857;">${formatNumber(retainedCases)} <small style="font-size:9px;font-weight:600;">(${retainedPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
-          <article style="padding:7px 11px;border-radius:9px;background:#fff1f2;border-left:4px solid #e11d48;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#be123c;">KASUS DIRUJUK KARENA KOMPETENSI</span><strong style="font-size:15px;color:#be123c;">${formatNumber(shiftedCases)}</strong></article>
+          <article style="padding:7px 11px;border-radius:9px;background:#fff1f2;border-left:4px solid #e11d48;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#be123c;">KASUS DIRUJUK KARENA KOMPETENSI</span><strong style="font-size:15px;color:#be123c;">${formatNumber(shiftedCases)} <small style="font-size:9px;font-weight:600;">(${shiftedPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
+          <article style="padding:7px 11px;border-radius:9px;background:#f1f5f9;border-left:4px solid #64748b;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#475569;">DI LUAR CAKUPAN RBKP</span><strong style="font-size:15px;color:#475569;">${formatNumber(outsideRbkpCases)} <small style="font-size:9px;font-weight:600;">(${outsideRbkpPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
           <article style="padding:7px 11px;border-radius:9px;background:#eff6ff;border-left:4px solid #2563eb;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#1d4ed8;">iDRG PASCA RBKP</span><strong style="font-size:15px;color:#1d4ed8;">${formatMoneyUnit(retainedIdrg)}</strong></article>
         </section>
         <section style="display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,.85fr);gap:12px;min-height:0;flex:1;">
           <article style="border:1px solid #dbe3ea;border-radius:13px;padding:12px 14px;background:#fff;min-height:0;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;"><div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">PERBANDINGAN KOMPETENSI KASUS</div><h3 style="margin:3px 0 0;font-size:16px;">Eksisting vs setelah aturan RBKP</h3></div><span style="font-size:10px;color:#64748b;">${formatNumber(existingCases)} kasus terpetakan</span></div>
-            <div style="overflow:hidden;border:1px solid #e2e8f0;border-radius:9px;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#0f766e;color:#fff;"><th style="padding:8px;text-align:left;">Tingkat kasus</th><th style="padding:8px;text-align:right;">Kasus Eksisting</th><th style="padding:8px;text-align:right;">% Kasus Eksisting</th><th style="padding:8px;text-align:right;">Tetap di RS</th><th style="padding:8px;text-align:right;">Dirujuk</th><th style="padding:8px;text-align:right;">Retensi RBKP</th></tr></thead><tbody>${comparisonRows}<tr style="background:#f0fdfa;font-weight:900;"><td style="padding:8px;">TOTAL RBKP</td><td class="num">${formatNumber(existingCases)}</td><td class="num">${existingCases ? "100,00%" : "0,00%"}</td><td class="num" style="color:#087f5b;">${formatNumber(retainedCases)}</td><td class="num" style="color:#be123c;">${formatNumber(shiftedCases)}</td><td class="num">${retainedPct.toFixed(1).replace(".", ",")}%</td></tr></tbody></table></div>
-            <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:10px;color:#475569;line-height:1.4;">Kasus tetap dihitung sesuai RBKP bila kompetensi RS sama dengan tingkat kasus atau satu tingkat di atasnya. Kasus level 0 dan layanan “Belum Mapping” dikecualikan.</div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;"><div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">PERBANDINGAN KOMPETENSI KASUS</div><h3 style="margin:3px 0 0;font-size:16px;">Eksisting vs setelah aturan RBKP</h3></div><span style="font-size:10px;color:#64748b;">${formatNumber(totalCases)} kasus sesuai scorecard</span></div>
+            <div style="overflow:hidden;border:1px solid #e2e8f0;border-radius:9px;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#0f766e;color:#fff;"><th style="padding:8px;text-align:left;">Tingkat kasus</th><th style="padding:8px;text-align:right;">Kasus Eksisting</th><th style="padding:8px;text-align:right;">% dari total</th><th style="padding:8px;text-align:right;">Tetap di RS</th><th style="padding:8px;text-align:right;">Dirujuk</th><th style="padding:8px;text-align:right;">Retensi RBKP</th></tr></thead><tbody>${comparisonRows}<tr style="background:#f8fafc;color:#475569;"><td style="font-weight:750;">Di luar cakupan RBKP<br><small>(Belum Mapping / level kasus 0)</small></td><td class="num">${formatNumber(outsideRbkpCases)}</td><td class="num">${outsideRbkpPct.toFixed(2).replace(".", ",")}%</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr><tr style="background:#f0fdfa;font-weight:900;"><td style="padding:8px;">TOTAL KASUS RS</td><td class="num">${formatNumber(totalCases)}</td><td class="num">${totalCases ? "100,00%" : "0,00%"}</td><td class="num" style="color:#087f5b;">${formatNumber(retainedCases)}</td><td class="num" style="color:#be123c;">${formatNumber(shiftedCases)}</td><td class="num">${retainedPct.toFixed(1).replace(".", ",")}%</td></tr></tbody></table></div>
+            <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:10px;color:#475569;line-height:1.4;">Total kasus pada tabel sama dengan scorecard. Kasus layanan “Belum Mapping” dan level kasus 0 dicatat di luar cakupan RBKP; keduanya tetap masuk total klaim, tetapi belum dialokasikan ke “Tetap di RS” atau “Dirujuk”. Retensi total dihitung terhadap seluruh kasus RS.</div>
           </article>
           <aside style="border:1px solid #dbe3ea;border-radius:13px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:7px;">
             <div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">KOMPOSISI KOMPETENSI RS</div><h3 style="margin:3px 0 4px;font-size:15px;">Layanan yang dimiliki</h3><div style="font-size:10px;color:#64748b;">${profileServices.length} layanan dianalisis · ${profileServices.length - serviceCounts[0]} kompeten</div></div>
