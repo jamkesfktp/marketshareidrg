@@ -10963,11 +10963,107 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }
   };
 
-  async function exportDashboardToPptx() {
-    const button = document.getElementById("exportPptx");
+  let cachedDashboardPptx = null;
+
+  function dashboardExportStateKey() {
+    const controls = Array.from(document.querySelectorAll("input, select, textarea"), (control) => ({
+      id: control.id || "",
+      type: control.type || control.tagName,
+      value: control.value,
+      checked: "checked" in control ? control.checked : undefined,
+      selected: control.tagName === "SELECT" ? Array.from(control.selectedOptions, (option) => option.value) : undefined
+    }));
+    return JSON.stringify({ target: targetHospital()?.code || "", slide: state.activeSlide, controls });
+  }
+
+  function showPptxExportNotice(message, isError = false) {
+    const status = document.getElementById("exportStatus");
+    if (status) status.textContent = message;
+    let notice = document.getElementById("pptxExportNotice");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "pptxExportNotice";
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      notice.style.cssText = "position:fixed;right:20px;bottom:76px;z-index:10020;max-width:min(560px,calc(100vw - 32px));padding:14px 18px;border-radius:12px;box-shadow:0 8px 28px rgba(15,45,55,.24);font:600 14px/1.45 Arial,sans-serif;";
+      document.body.appendChild(notice);
+    }
+    notice.style.background = isError ? "#fff1f0" : "#e8f7f1";
+    notice.style.color = isError ? "#9e2020" : "#075e50";
+    notice.style.border = `1px solid ${isError ? "#e7a6a2" : "#9dd7c2"}`;
+    notice.textContent = message;
+  }
+
+  async function choosePptxSaveFile(filename) {
+    if (typeof window.showSaveFilePicker !== "function") return null;
+    return window.showSaveFilePicker({
+      suggestedName: filename,
+      types: [{ description: "PowerPoint", accept: { "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"] } }]
+    });
+  }
+
+  async function savePptxBlob(blob, filename, fileHandle) {
+    if (fileHandle) {
+      const writable = await fileHandle.createWritable();
+      try {
+        await writable.write(blob);
+        await writable.close();
+      } catch (error) {
+        try { await writable.abort(); } catch (_) { /* Keep the original write error. */ }
+        throw error;
+      }
+      return "saved";
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return "download-started";
+  }
+
+  async function exportDashboardToPptx(event) {
+    const button = event?.currentTarget?.id === "exportGSlidesBtn"
+      ? document.getElementById("exportGSlidesBtn")
+      : document.getElementById("exportPptx");
     const status = document.getElementById("exportStatus");
     const defaultLabel = "Export PPTX";
     let exportStage;
+    const target = targetHospital();
+    const exportDate = new Date().toISOString().slice(0, 10);
+    const filename = `market-share-idrg-${target.code}-${exportDate}.pptx`;
+    const currentStateKey = dashboardExportStateKey();
+
+    if (cachedDashboardPptx && cachedDashboardPptx.stateKey !== currentStateKey) {
+      cachedDashboardPptx = null;
+    }
+    if (cachedDashboardPptx?.stateKey === currentStateKey) {
+      button.disabled = true;
+      button.textContent = "Menyimpan ulang…";
+      try {
+        const handle = await choosePptxSaveFile(cachedDashboardPptx.filename);
+        const result = await savePptxBlob(cachedDashboardPptx.blob, cachedDashboardPptx.filename, handle);
+        showPptxExportNotice(result === "saved"
+          ? "PPTX berhasil disimpan. Klik Simpan PPTX lagi bila perlu membuat salinan lain tanpa render ulang."
+          : "Unduhan PPTX dimulai. Jika belum tersimpan, klik Simpan PPTX lagi; hasilnya tetap tersedia tanpa render ulang.");
+        button.textContent = "Simpan PPTX lagi";
+      } catch (error) {
+        if (error?.name === "AbortError") {
+          showPptxExportNotice("Penyimpanan dibatalkan. Hasil render tetap tersimpan di aplikasi; klik Simpan PPTX lagi untuk memilih nama atau lokasi lain.", true);
+        } else {
+          console.error("PPTX save retry failed", error);
+          showPptxExportNotice(`PPTX belum tersimpan (${error.message}). Hasil render tetap tersedia; klik Simpan PPTX lagi untuk memilih nama atau lokasi lain.`, true);
+        }
+        button.textContent = "Simpan PPTX lagi";
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
 
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
@@ -10976,6 +11072,20 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     try {
       if (!window.domToPptx?.exportToPptx) throw new Error("Library dom-to-pptx tidak tersedia.");
+
+      let fileHandle = null;
+      if (typeof window.showSaveFilePicker === "function") {
+        try {
+          fileHandle = await choosePptxSaveFile(filename);
+        } catch (error) {
+          if (error?.name === "AbortError") {
+            showPptxExportNotice("Pemilihan lokasi dibatalkan. PPTX belum dirender; klik Export PPTX untuk mencoba lagi.", true);
+            return;
+          }
+          throw error;
+        }
+      }
+      showPptxExportNotice("PPTX sedang dirender. Setelah selesai, aplikasi menyimpannya ke lokasi yang dipilih.");
 
       // Rebuild all slide content from the active filters before cloning it for PPTX.
       renderAll();
@@ -10992,30 +11102,37 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       if (document.fonts?.ready) await document.fonts.ready;
       await waitForExportLayout();
 
-      const target = targetHospital();
-      const exportDate = new Date().toISOString().slice(0, 10);
-      await window.domToPptx.exportToPptx(built.pages, {
-        fileName: `market-share-idrg-${target.code}-${exportDate}.pptx`,
+      const blob = await window.domToPptx.exportToPptx(built.pages, {
+        fileName: filename,
         width: 16,
         height: 9,
+        skipDownload: true,
         autoEmbedFonts: false,
         svgAsVector: true,
         theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" }
       });
+      cachedDashboardPptx = { blob, filename, stateKey: dashboardExportStateKey() };
 
-      button.textContent = "PPTX terunduh";
-      status.textContent = "File PowerPoint berhasil dibuat dan diunduh.";
+      const result = await savePptxBlob(blob, filename, fileHandle);
+
+      button.textContent = "Simpan PPTX lagi";
+      showPptxExportNotice(result === "saved"
+        ? "PPTX berhasil disimpan. Hasil render tetap tersedia jika perlu menyimpan salinan dengan nama atau lokasi lain."
+        : "Unduhan PPTX dimulai. Jika gagal tersimpan, klik Simpan PPTX lagi untuk mencoba kembali tanpa render ulang.");
     } catch (error) {
       console.error("PPTX export failed", error);
-      button.textContent = "Ekspor gagal";
-      status.textContent = `Ekspor PowerPoint gagal: ${error.message}`;
+      if (cachedDashboardPptx) {
+        button.textContent = "Simpan PPTX lagi";
+        showPptxExportNotice(`PPTX sudah selesai dirender tetapi belum tersimpan (${error.message}). Klik Simpan PPTX lagi untuk memilih nama atau lokasi lain tanpa render ulang.`, true);
+      } else {
+        button.textContent = "Ekspor gagal";
+        showPptxExportNotice(`Ekspor PowerPoint gagal saat proses render: ${error.message}. Klik Export PPTX untuk mencoba kembali.`, true);
+      }
     } finally {
       exportStage?.remove();
       button.removeAttribute("aria-busy");
-      window.setTimeout(() => {
-        button.disabled = false;
-        button.textContent = defaultLabel;
-      }, 2400);
+      button.disabled = false;
+      if (!cachedDashboardPptx) button.textContent = defaultLabel;
     }
   }
 
