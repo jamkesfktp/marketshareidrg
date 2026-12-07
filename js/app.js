@@ -2881,55 +2881,68 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     });
     const outsideRbkpCases = Math.max(0, totalCases - existingCases);
     const outsideRbkpPct = totalCases ? (outsideRbkpCases / totalCases) * 100 : 0;
-    const shiftedPct = totalCases ? (shiftedCases / totalCases) * 100 : 0;
-    const retainedPct = totalCases ? (retainedCases / totalCases) * 100 : 0;
+    const shiftedPct = existingCases ? (shiftedCases / existingCases) * 100 : 0;
+    const retainedPct = existingCases ? (retainedCases / existingCases) * 100 : 0;
     const existingCaseShare = data.regional?.total?.[CASES] ? target.total[CASES] / data.regional.total[CASES] : 0;
     const deltaIdrgVsIna = (Number(target.total?.[IDRG]) || 0) - (Number(target.total?.[INA]) || 0);
     const deltaPercent = target.total?.[INA] ? deltaIdrgVsIna / target.total[INA] : 0;
     const activePeriodLabel = activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–14 Okt 2026";
-    if (title) title.textContent = `Profil RS · Eksisting dan RBKP - ${target.name}`;
+    if (title) title.textContent = `Profil RS · Eksisting dan RBKP – ${target.name}`;
 
-    const competencyCards = [1, 2, 3, 4, 0].map((rank) => {
-      const colors = { 0: "#64748b", 1: "#2563eb", 2: "#16a34a", 3: "#ea580c", 4: "#9333ea" };
-      const countColor = rank === 0 ? "#64748b" : "#0f766e";
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;background:#fff;border:1px solid #e2e8f0;"><span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:#334155;"><i style="width:9px;height:9px;border-radius:50%;background:${colors[rank]};display:inline-block;"></i>${levelNamesLocal[rank]}</span><strong style="font-size:16px;color:${countColor};">${serviceCounts[rank]} <small style="font-size:10px;color:#64748b;">layanan</small></strong></div>`;
+    const competencyCards = [1, 2, 3, 4].map((rank) => {
+      return `<article class="hospital-competency-card level-${rank}"><span>${levelNamesLocal[rank]}</span><strong>${serviceCounts[rank]}</strong><small>layanan</small></article>`;
     }).join("");
     const comparisonRows = levels.map((rank) => {
       const row = rows[rank];
-      row.existingPct = totalCases ? (row.existing / totalCases) * 100 : 0;
+      row.existingPct = existingCases ? (row.existing / existingCases) * 100 : 0;
       return `<tr><td style="font-weight:800;">${levelNamesLocal[rank]}</td><td class="num">${formatNumber(row.existing)}</td><td class="num" style="font-weight:750;">${row.existingPct.toFixed(2).replace(".", ",")}%</td><td class="num" style="color:#087f5b;font-weight:800;">${formatNumber(row.retained)}</td><td class="num" style="color:#be123c;">${formatNumber(row.shifted)}</td><td class="num">${row.retentionPct.toFixed(1).replace(".", ",")}%</td></tr>`;
     }).join("");
 
     container.innerHTML = `
-      <div style="height:100%;display:flex;flex-direction:column;gap:9px;color:#1e293b;">
-        <section style="position:relative;overflow:hidden;flex:none;min-height:58px;border-radius:12px;background:linear-gradient(100deg,#0f766e,#0b4f58);color:#fff;padding:9px 16px;display:flex;align-items:center;gap:12px;">
-          <svg viewBox="0 0 120 110" role="img" aria-label="Ilustrasi rumah sakit" style="width:48px;height:44px;flex:none;"><rect x="13" y="27" width="94" height="73" rx="7" fill="#eafffa"/><path d="M5 102h110" stroke="#c5f3e9" stroke-width="6" stroke-linecap="round"/><rect x="49" y="65" width="22" height="35" rx="2" fill="#18a999"/><path d="M58 34h9v13h13v9H67v13h-9V56H45v-9h13z" fill="#0f766e"/><g fill="#86d8cb"><rect x="23" y="43" width="12" height="12" rx="2"/><rect x="85" y="43" width="12" height="12" rx="2"/><rect x="23" y="68" width="12" height="12" rx="2"/><rect x="85" y="68" width="12" height="12" rx="2"/></g></svg>
-          <div style="min-width:0;flex:1;"><div style="font-size:8px;font-weight:900;letter-spacing:.12em;color:#99f6e4;">PROFIL RUMAH SAKIT</div><h2 style="font-size:17px;line-height:1.15;margin:3px 0;color:#fff;">${escapeHtml(target.name)}</h2><div style="font-size:10px;color:#d7f5ef;">${escapeHtml(target.city || "Lokasi tidak tersedia")}${target.province ? ` · ${escapeHtml(target.province)}` : ""} · Kelas ${escapeHtml(target.class || "—")}</div></div>
-        </section>
-        <section class="existing-report-kpis" style="flex:none;gap:10px;">
-          <article class="existing-report-kpi kpi-cases"><span>Total Kasus:</span><strong>${formatNumber(target.total[CASES])}</strong><em>Jumlah kasus eklaim · ${formatPercent(existingCaseShare)} dari total regional</em></article>
-          <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG:</span><strong>${formatMoney(target.total[INA])}</strong><em>${activePeriodLabel}</em></article>
-          <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG:</span><strong>${formatMoney(target.total[IDRG])}</strong><em>CW Awal × NBR A × AF Utilisasi</em></article>
-          <article class="existing-report-kpi kpi-difference ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan:</span><strong>${formatMoney(deltaIdrgVsIna)}</strong><em>iDRG − INA-CBG</em></article>
-          <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
-        </section>
-        <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none;">
-          <article style="padding:7px 11px;border-radius:9px;background:#ecfdf5;border-left:4px solid #059669;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#047857;">KASUS TETAP SETELAH RBKP</span><strong style="font-size:15px;color:#047857;">${formatNumber(retainedCases)} <small style="font-size:9px;font-weight:600;">(${retainedPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
-          <article style="padding:7px 11px;border-radius:9px;background:#fff1f2;border-left:4px solid #e11d48;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#be123c;">KASUS DIRUJUK KARENA KOMPETENSI</span><strong style="font-size:15px;color:#be123c;">${formatNumber(shiftedCases)} <small style="font-size:9px;font-weight:600;">(${shiftedPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
-          <article style="padding:7px 11px;border-radius:9px;background:#f1f5f9;border-left:4px solid #64748b;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#475569;">DI LUAR CAKUPAN RBKP</span><strong style="font-size:15px;color:#475569;">${formatNumber(outsideRbkpCases)} <small style="font-size:9px;font-weight:600;">(${outsideRbkpPct.toFixed(1).replace(".", ",")}%)</small></strong></article>
-          <article style="padding:7px 11px;border-radius:9px;background:#eff6ff;border-left:4px solid #2563eb;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:9px;font-weight:850;color:#1d4ed8;">iDRG PASCA RBKP</span><strong style="font-size:15px;color:#1d4ed8;">${formatMoneyUnit(retainedIdrg)}</strong></article>
-        </section>
-        <section style="display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,.85fr);gap:12px;min-height:0;flex:1;">
-          <article style="border:1px solid #dbe3ea;border-radius:13px;padding:12px 14px;background:#fff;min-height:0;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;"><div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">PERBANDINGAN KOMPETENSI KASUS</div><h3 style="margin:3px 0 0;font-size:16px;">Eksisting vs setelah aturan RBKP</h3></div><span style="font-size:10px;color:#64748b;">${formatNumber(totalCases)} kasus sesuai scorecard</span></div>
-            <div style="overflow:hidden;border:1px solid #e2e8f0;border-radius:9px;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#0f766e;color:#fff;"><th style="padding:8px;text-align:left;">Tingkat kasus</th><th style="padding:8px;text-align:right;">Kasus Eksisting</th><th style="padding:8px;text-align:right;">% dari total</th><th style="padding:8px;text-align:right;">Tetap di RS</th><th style="padding:8px;text-align:right;">Dirujuk</th><th style="padding:8px;text-align:right;">Retensi RBKP</th></tr></thead><tbody>${comparisonRows}<tr style="background:#f8fafc;color:#475569;"><td style="font-weight:750;">Di luar cakupan RBKP<br><small>(Belum Mapping / level kasus 0)</small></td><td class="num">${formatNumber(outsideRbkpCases)}</td><td class="num">${outsideRbkpPct.toFixed(2).replace(".", ",")}%</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr><tr style="background:#f0fdfa;font-weight:900;"><td style="padding:8px;">TOTAL KASUS RS</td><td class="num">${formatNumber(totalCases)}</td><td class="num">${totalCases ? "100,00%" : "0,00%"}</td><td class="num" style="color:#087f5b;">${formatNumber(retainedCases)}</td><td class="num" style="color:#be123c;">${formatNumber(shiftedCases)}</td><td class="num">${retainedPct.toFixed(1).replace(".", ",")}%</td></tr></tbody></table></div>
-            <div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:10px;color:#475569;line-height:1.4;">Total kasus pada tabel sama dengan scorecard. Kasus layanan “Belum Mapping” dan level kasus 0 dicatat di luar cakupan RBKP; keduanya tetap masuk total klaim, tetapi belum dialokasikan ke “Tetap di RS” atau “Dirujuk”. Retensi total dihitung terhadap seluruh kasus RS.</div>
+      <div class="hospital-profile-layout">
+        <section class="hospital-profile-top">
+          <article class="hospital-profile-card">
+            <div class="hospital-profile-illustration">
+              <svg viewBox="0 0 360 250" role="img" aria-label="Ilustrasi gedung rumah sakit">
+                <defs><linearGradient id="hospitalSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe9ff"/><stop offset="1" stop-color="#f2fbff"/></linearGradient><linearGradient id="hospitalGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset="1" stop-color="#71c4d6"/></linearGradient></defs>
+                <rect width="360" height="250" rx="18" fill="url(#hospitalSky)"/><circle cx="302" cy="42" r="23" fill="#fff" opacity=".7"/><path d="M0 190 85 151l66 26 63-35 146 49v59H0z" fill="#b6db9b"/><rect x="43" y="67" width="250" height="143" rx="5" fill="#f9fcfd" stroke="#bdd5df" stroke-width="3"/><path d="M65 89h205v89H65z" fill="url(#hospitalGlass)"/><path d="M65 117h205M65 147h205M100 89v89m42-89v89m42-89v89m42-89v89" stroke="#fff" stroke-width="5"/><rect x="145" y="150" width="48" height="60" fill="#fff" stroke="#bdd5df" stroke-width="3"/><path d="M158 168h22v8h-22zm7-7h8v22h-8z" fill="#0aa7ad"/><rect x="31" y="206" width="286" height="10" rx="5" fill="#d2e2e8"/><path d="M0 234h360" stroke="#8bbb73" stroke-width="24"/><g fill="#4e9b66"><circle cx="25" cy="185" r="22"/><circle cx="331" cy="179" r="25"/><circle cx="12" cy="201" r="16"/><circle cx="348" cy="202" r="17"/></g><g fill="#9bce7c"><circle cx="16" cy="177" r="14"/><circle cx="339" cy="170" r="15"/></g>
+              </svg>
+              <span>Ilustrasi rumah sakit</span>
+            </div>
+            <div class="hospital-profile-identity">
+              <span class="hospital-profile-kicker">Profil Rumah Sakit</span>
+              <h2>${escapeHtml(target.name)}</h2>
+              <p>${escapeHtml(target.city || "Lokasi tidak tersedia")}${target.province ? ` · ${escapeHtml(target.province)}` : ""} · Kelas ${escapeHtml(target.class || "—")}</p>
+              <div class="hospital-profile-tag"><span aria-hidden="true">✚</span> Data fasilitas terpilih</div>
+            </div>
           </article>
-          <aside style="border:1px solid #dbe3ea;border-radius:13px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:7px;">
-            <div><div style="font-size:9px;letter-spacing:.1em;color:#0f766e;font-weight:900;">KOMPOSISI KOMPETENSI RS</div><h3 style="margin:3px 0 4px;font-size:15px;">Layanan yang dimiliki</h3><div style="font-size:10px;color:#64748b;">${profileServices.length} layanan dianalisis · ${profileServices.length - serviceCounts[0]} kompeten</div></div>
-            ${competencyCards}
-            <div style="padding:8px 9px;border-radius:9px;background:#f1f5f9;color:#475569;font-size:10px;line-height:1.4;"><strong style="color:#475569;">Layanan tidak kompeten (${serviceCounts[0]}):</strong> ${incompetentServices.length ? incompetentServices.map((service) => escapeHtml(formatService(service))).join(", ") : "Tidak ada"}</div>
-            <div style="margin-top:auto;padding:9px;border-radius:9px;background:#e0f2fe;color:#164e63;font-size:10px;line-height:1.4;"><strong>Catatan simulasi</strong><br>Perhitungan ini menunjukkan kesesuaian kompetensi; belum memasukkan kapasitas tempat tidur, rujukan balik, atau tambahan kasus dari RS lain.</div>
+          <section class="existing-report-kpis hospital-profile-kpis">
+            <article class="existing-report-kpi kpi-cases"><span>Total Kasus</span><strong>${formatNumber(totalCases)}</strong><em>Jumlah kasus eklaim · ${formatPercent(existingCaseShare)} dari total regional</em></article>
+            <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG</span><strong>${formatMoney(target.total[INA])}</strong><em>${activePeriodLabel}</em></article>
+            <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG</span><strong>${formatMoney(target.total[IDRG])}</strong><em>CW Awal × NBR A × AF Utilisasi</em></article>
+            <article class="existing-report-kpi kpi-difference ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan</span><strong>${formatMoney(deltaIdrgVsIna)}</strong><em>iDRG − INA-CBG</em></article>
+            <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
+          </section>
+        </section>
+        <section class="hospital-rbkp-outcomes">
+          <article class="outcome-retained"><span class="outcome-icon" aria-hidden="true">▰</span><div><b>KASUS TETAP SETELAH RBKP</b><strong>${formatNumber(retainedCases)} <small>(${retainedPct.toFixed(1).replace(".", ",")}%)</small></strong><em>dari kasus terpetakan</em></div></article>
+          <span class="outcome-arrow" aria-hidden="true">››</span>
+          <article class="outcome-referred"><span class="outcome-icon" aria-hidden="true">▰</span><div><b>KASUS DIRUJUK KARENA KOMPETENSI</b><strong>${formatNumber(shiftedCases)}</strong><em>${shiftedPct.toFixed(1).replace(".", ",")} dari kasus terpetakan</em></div></article>
+          <article class="outcome-idrg"><span class="outcome-icon" aria-hidden="true">▤</span><div><b>iDRG PASCA RBKP</b><strong>${formatMoneyUnit(retainedIdrg)}</strong></div></article>
+        </section>
+        <section class="hospital-profile-main">
+          <article class="hospital-profile-table-card">
+            <header class="hospital-panel-title"><span aria-hidden="true">▥</span><h3>Perbandingan Kompetensi Kasus</h3></header>
+            <div class="hospital-table-subhead"><h4>Eksisting vs setelah aturan RBKP</h4><span><strong>${formatNumber(existingCases)}</strong> kasus terpetakan</span></div>
+            <div class="hospital-rbkp-table-wrap"><table class="hospital-rbkp-table"><thead><tr><th>Tingkat Kasus</th><th>Kasus Eksisting</th><th>% Kasus Eksisting</th><th>Tetap di RS<br><small>(setelah RBKP)</small></th><th>Dirujuk<br><small>(karena kompetensi)</small></th><th>Retensi RBKP</th></tr></thead><tbody>${comparisonRows}</tbody><tfoot><tr><th>TOTAL RBKP</th><th>${formatNumber(existingCases)}</th><th>100,00%</th><th>${formatNumber(retainedCases)}</th><th>${formatNumber(shiftedCases)}</th><th>${retainedPct.toFixed(1).replace(".", ",")}%</th></tr></tfoot></table></div>
+            <div class="hospital-rbkp-reconciliation"><strong>${formatNumber(outsideRbkpCases)} kasus (${outsideRbkpPct.toFixed(2).replace(".", ",")}%) di luar cakupan RBKP</strong><span>Belum Mapping atau level kasus 0. Tetap termasuk Total Kasus pada scorecard, tetapi tidak dibagi ke kasus tetap/dirujuk.</span></div>
+          </article>
+          <aside class="hospital-profile-competency">
+            <header class="hospital-panel-title"><span aria-hidden="true">▱</span><h3>Komposisi Kompetensi RS</h3></header>
+            <div class="hospital-competency-subhead"><h4>Layanan yang dimiliki</h4><span><strong>${profileServices.length}</strong> layanan dianalisis · <strong>${profileServices.length - serviceCounts[0]}</strong> kompeten</span></div>
+            <div class="hospital-competency-cards">${competencyCards}</div>
+            <div class="hospital-incompetent-note"><strong>Layanan tidak kompeten (${serviceCounts[0]}):</strong> ${incompetentServices.length ? incompetentServices.map((service) => escapeHtml(formatService(service))).join(", ") : "Tidak ada"}</div>
+            <div class="hospital-simulation-note"><span aria-hidden="true">ⓘ</span><div><strong>Catatan simulasi</strong><br>Perhitungan menunjukkan kesesuaian kompetensi. Simulasi belum memasukkan kapasitas tempat tidur, rujukan balik, atau tambahan kasus dari RS lain.</div></div>
           </aside>
         </section>
       </div>`;

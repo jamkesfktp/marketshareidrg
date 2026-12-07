@@ -489,6 +489,84 @@ body.enterprise-nav-collapsed .viewport-stage { margin-left: 0; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide aside > div strong { font-size: 15px !important; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide > div > section:nth-child(3) span { font-size: 12px !important; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide > div > section:nth-child(3) strong { font-size: 18px !important; }
+.hospital-rbkp-profile-slide .existing-report-title { padding: 0 64px !important; }
+.hospital-rbkp-profile-slide .existing-report-title h1 { color: #064b55 !important; font-size: 36px !important; }
+.hospital-rbkp-profile-slide .existing-period-badge { color: #fff !important; background: #ca0017 !important; border: 0 !important; border-radius: 999px !important; }
+.hospital-profile-layout { height:100%; min-height:0; display:flex; flex-direction:column; gap:12px; color:#14343c; }
+.hospital-profile-top { flex:0 0 205px; min-height:0; display:grid; grid-template-columns:minmax(380px,.37fr) minmax(0,.63fr); gap:12px; }
+.hospital-profile-card { min-width:0; padding:10px; display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); gap:12px; align-items:center; overflow:hidden; border:1px solid #b9e3e2; border-radius:22px; background:linear-gradient(135deg,#faffff,#edf9f7); }
+.hospital-profile-illustration { position:relative; height:100%; min-height:0; overflow:hidden; border-radius:17px; background:#dff4fb; }
+.hospital-profile-illustration svg { display:block; width:100%; height:100%; object-fit:cover; }
+.hospital-profile-illustration > span { position:absolute; left:8px; bottom:7px; padding:3px 7px; border-radius:99px; color:#164e63; background:rgba(255,255,255,.88); font-size:9px; font-weight:800; }
+.hospital-profile-identity { min-width:0; padding:4px 6px; }
+.hospital-profile-kicker { display:inline-block; margin-bottom:12px; padding:7px 13px; border-radius:99px; color:#fff; background:#08775c; font-size:13px; font-weight:900; text-transform:uppercase; }
+.hospital-profile-identity h2 { margin:0 0 7px !important; color:#152d3e !important; font-size:21px !important; line-height:1.12 !important; overflow-wrap:anywhere; }
+.hospital-profile-identity p { margin:0; color:#435b68; font-size:12px; font-weight:750; line-height:1.35; }
+.hospital-profile-tag { margin-top:13px; color:#087e83; font-size:10px; font-weight:850; }
+.hospital-profile-tag span { display:inline-grid; place-items:center; width:20px; height:20px; margin-right:5px; border-radius:5px; color:#fff; background:#16a49b; font-size:14px; }
+.hospital-profile-kpis { min-width:0; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px !important; }
+.hospital-profile-kpis .existing-report-kpi { min-height:0; padding:12px 11px 10px; display:flex; flex-direction:column; justify-content:center; border-radius:20px; }
+.hospital-profile-kpis .existing-report-kpi span { color:#334155; font-size:13px; line-height:1.2; white-space:normal; }
+.hospital-profile-kpis .existing-report-kpi strong { margin-top:9px; font-size:27px; line-height:1.05; white-space:normal; overflow-wrap:anywhere; }
+.hospital-profile-kpis .existing-report-kpi em { margin-top:8px; font-size:10px; line-height:1.3; white-space:normal; }
+.hospital-profile-kpis .kpi-cases { background:#eef7ff; border-color:#c6e5fa; }
+.hospital-profile-kpis .kpi-cases strong { color:#102b4a; }
+.hospital-profile-kpis .kpi-ina { background:#fff8e9; border-color:#f2e3bd; }
+.hospital-profile-kpis .kpi-ina strong { color:#a95710; }
+.hospital-profile-kpis .kpi-idrg { background:#eef9f1; border-color:#d0edd8; }
+.hospital-profile-kpis .kpi-idrg strong { color:#16803b; }
+.hospital-profile-kpis .kpi-difference { background:#fff0f0; border-color:#f4d1d1; }
+.hospital-profile-kpis .kpi-percentage { background:#fff1f1; border-color:#f4d1d1; }
+.hospital-rbkp-outcomes { flex:0 0 90px; display:grid; grid-template-columns:minmax(0,1fr) 38px minmax(0,1.22fr) minmax(0,.9fr); gap:10px; align-items:center; padding:10px 18px; border:1px solid #b9e3e2; border-radius:22px; background:rgba(255,255,255,.9); }
+.hospital-rbkp-outcomes article { min-width:0; display:flex; align-items:center; gap:14px; }
+.hospital-rbkp-outcomes .outcome-icon { flex:none; color:#12a495; font-size:43px; line-height:1; }
+.hospital-rbkp-outcomes article > div { min-width:0; }
+.hospital-rbkp-outcomes b,.hospital-rbkp-outcomes strong,.hospital-rbkp-outcomes em { display:block; }
+.hospital-rbkp-outcomes b { color:#102b42; font-size:13px; line-height:1.2; }
+.hospital-rbkp-outcomes strong { margin-top:4px; color:#144052; font-size:29px; line-height:1.05; white-space:nowrap; }
+.hospital-rbkp-outcomes small { color:#0b7440; font-size:19px; }
+.hospital-rbkp-outcomes em { margin-top:3px; color:#64748b; font-size:9px; font-style:normal; }
+.hospital-rbkp-outcomes .outcome-retained strong { color:#137d3d; }
+.hospital-rbkp-outcomes .outcome-arrow { color:#0a9c87; font-size:32px; font-weight:900; text-align:center; }
+.hospital-rbkp-outcomes .outcome-idrg { min-height:64px; padding-left:20px; border-left:2px solid #13a698; }
+.hospital-rbkp-outcomes .outcome-idrg .outcome-icon { color:#dcaa00; }
+.hospital-rbkp-outcomes .outcome-idrg strong { color:#12843f; }
+.hospital-profile-main { min-height:0; flex:1; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(400px,.9fr); gap:14px; }
+.hospital-profile-table-card,.hospital-profile-competency { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; border:1px solid #b9e3e2; border-radius:20px; background:rgba(255,255,255,.94); }
+.hospital-panel-title { flex:none; min-height:49px; padding:7px 15px; display:flex; align-items:center; gap:11px; color:#fff; background:linear-gradient(100deg,#12a596,#07887f); border-radius:18px; }
+.hospital-panel-title > span { font-size:25px; }
+.hospital-panel-title h3 { margin:0 !important; color:#fff; font-size:22px !important; line-height:1.1; }
+.hospital-table-subhead,.hospital-competency-subhead { flex:none; min-height:48px; padding:8px 13px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.hospital-table-subhead h4,.hospital-competency-subhead h4 { margin:0; color:#17354a; font-size:17px; }
+.hospital-table-subhead span,.hospital-competency-subhead span { padding:6px 11px; border:1px solid #b9e3e2; border-radius:99px; color:#24485a; background:#f1fbfa; font-size:12px; white-space:nowrap; }
+.hospital-rbkp-table-wrap { min-height:0; flex:1; margin:0 9px; overflow:auto; border:1px solid #d7e1e5; border-radius:10px; }
+.hospital-rbkp-table { width:100%; height:100%; border-collapse:collapse; font-size:13px !important; }
+.hospital-rbkp-table th,.hospital-rbkp-table td { padding:8px 8px !important; border:1px solid #dbe4e9; font-size:13px !important; line-height:1.22 !important; }
+.hospital-rbkp-table thead th { color:#fff; background:#0e9d91; text-align:center; }
+.hospital-rbkp-table thead th:first-child { text-align:left; }
+.hospital-rbkp-table thead small { font-size:10px !important; }
+.hospital-rbkp-table tbody td:first-child { font-weight:850; }
+.hospital-rbkp-table tbody tr:nth-child(1) td:first-child { background:#e2f1ff; }
+.hospital-rbkp-table tbody tr:nth-child(2) td:first-child { background:#e3f7df; }
+.hospital-rbkp-table tbody tr:nth-child(3) td:first-child { background:#fff3d0; }
+.hospital-rbkp-table tbody tr:nth-child(4) td:first-child { background:#efe7ff; }
+.hospital-rbkp-table tfoot th { color:#fff; background:#087e78; font-weight:900; }
+.hospital-rbkp-reconciliation { flex:none; margin:8px 10px 10px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; border-radius:9px; color:#526476; background:#f5f9fb; font-size:10px; line-height:1.3; }
+.hospital-rbkp-reconciliation strong { color:#315268; font-size:11px; }
+.hospital-competency-subhead { align-items:flex-start; flex-direction:column; gap:5px; }
+.hospital-competency-cards { flex:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:2px 12px 12px; }
+.hospital-competency-card { min-width:0; min-height:126px; padding:10px 5px; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1px solid transparent; border-radius:17px; text-align:center; }
+.hospital-competency-card span { color:#17354a; font-size:14px; font-weight:850; }
+.hospital-competency-card strong { margin-top:7px; color:#153a4a; font-size:39px; line-height:1; }
+.hospital-competency-card small { margin-top:5px; color:#395160; font-size:12px; }
+.hospital-competency-card.level-1 { background:#e4f2ff; border-color:#d4e9fb; }
+.hospital-competency-card.level-2 { background:#e5f7e9; border-color:#d4efdb; }
+.hospital-competency-card.level-3 { background:#fff4d9; border-color:#f5e9c7; }
+.hospital-competency-card.level-4 { background:#f0eaff; border-color:#e1d7f8; }
+.hospital-incompetent-note { flex:none; margin:0 12px 9px; color:#596d7c; font-size:10px; line-height:1.35; }
+.hospital-simulation-note { margin:auto 12px 12px; padding:11px 12px; display:flex; gap:10px; align-items:flex-start; border:1px solid #d2e5ed; border-radius:14px; color:#34495a; background:#f4f9fc; font-size:11px; line-height:1.4; }
+.hospital-simulation-note > span { flex:none; color:#138578; font-size:22px; line-height:1; }
+.hospital-simulation-note strong { color:#18394d; font-size:13px; }
 .existing-report-kpi {
   min-width: 0;
   padding: 16px 20px 13px;
@@ -1704,6 +1782,25 @@ body.simulator-app {
 .service-rekbar-logo-wrap { flex-shrink:0; display:flex; align-items:center; justify-content:center; padding:8px 18px; background:#fff; }
 .service-rekbar-logo { width:120px; height:auto; object-fit:contain; }
 @media(max-width:700px) { .service-rekbar { flex-wrap:wrap; } .service-rekbar-text { font-size:18px; } }
+
+@media(max-width:1100px) {
+  .hospital-profile-top { grid-template-columns:minmax(300px,.8fr) minmax(0,1.2fr); }
+  .hospital-profile-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .hospital-profile-main { grid-template-columns:minmax(0,1fr) minmax(320px,.85fr); }
+  .hospital-rbkp-table th,.hospital-rbkp-table td { padding:6px 4px !important; font-size:11px !important; }
+}
+@media(max-width:768px) {
+  .hospital-profile-top,.hospital-profile-main { display:flex; flex-direction:column; flex:none; }
+  .hospital-profile-card { min-height:190px; }
+  .hospital-profile-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hospital-rbkp-outcomes { flex:none; grid-template-columns:1fr; }
+  .hospital-rbkp-outcomes .outcome-arrow { display:none; }
+  .hospital-rbkp-outcomes .outcome-idrg { padding:0; border:0; }
+  .hospital-profile-main { overflow:auto; }
+  .hospital-profile-table-card,.hospital-profile-competency { min-height:420px; }
+  .hospital-rbkp-table { min-width:740px; }
+  .hospital-competency-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 
 /* Keep the supplied 16:9 artwork on the 16:9 deck canvas, never on the
    shorter slide viewport between the app toolbar and navigation controls. */
