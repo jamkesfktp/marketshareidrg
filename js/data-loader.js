@@ -21,7 +21,7 @@
     "js/idrg-tariff-master.js?v=20261207-nov-master-tariff",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261207-profile-rs-ppt-16x9-nov-competency"
+    "js/app.js?v=20261207-case-first-rbkp-v2"
   ];
 
   function appendScript(src) {

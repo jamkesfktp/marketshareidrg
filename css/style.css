@@ -476,9 +476,9 @@ body.enterprise-nav-collapsed .viewport-stage { margin-left: 0; }
 .hospital-rbkp-profile-slide .existing-report-title { height: 88px; margin: 0 -48px; padding: 0 64px; background: transparent !important; border-bottom: 0 !important; box-shadow: none !important; }
 .hospital-rbkp-profile-slide .existing-report-title h1 { color: #087e83 !important; font-size: 40px; }
 .hospital-rbkp-profile-slide .existing-period-badge { flex-basis: 390px; color: #087e83; background: #edf8f7; border: 1px solid #c8e5e1; border-radius: 10px; font-size: 15px; }
-.hospital-rbkp-profile-slide .existing-report-content { height: calc(100% - 88px); padding: 8px 10px 28px; display: flex; overflow: hidden; }
-.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide { min-height: 0; }
-.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide h2 { font-size: 25px !important; }
+.hospital-rbkp-profile-slide .existing-report-content { width:100%; height: calc(100% - 88px); padding: 8px 10px 28px; display: flex; flex-direction:column; align-items:stretch; overflow: hidden; box-sizing:border-box; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide { width:100%; min-height: 0; flex:1 1 auto; }
+.hospital-rbkp-profile-slide #hospitalRbkpProfileSlide h2 { font-size: 22px !important; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide h3 { font-size: 19px !important; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide table { font-size: 14px !important; }
 .hospital-rbkp-profile-slide #hospitalRbkpProfileSlide th,
@@ -492,17 +492,17 @@ body.enterprise-nav-collapsed .viewport-stage { margin-left: 0; }
 .hospital-rbkp-profile-slide .existing-report-title { padding: 0 64px !important; }
 .hospital-rbkp-profile-slide .existing-report-title h1 { color: #064b55 !important; font-size: 36px !important; }
 .hospital-rbkp-profile-slide .existing-period-badge { color: #fff !important; background: #ca0017 !important; border: 0 !important; border-radius: 999px !important; }
-.hospital-profile-layout { height:100%; min-height:0; display:flex; flex-direction:column; gap:12px; color:#14343c; }
-.hospital-profile-top { flex:0 0 205px; min-height:0; display:grid; grid-template-columns:minmax(380px,.37fr) minmax(0,.63fr); gap:12px; }
+.hospital-profile-layout { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:12px; color:#14343c; box-sizing:border-box; }
+.hospital-profile-top { flex:0 0 220px; min-height:0; display:grid; grid-template-columns:minmax(380px,.37fr) minmax(0,.63fr); gap:12px; }
 .hospital-profile-card { min-width:0; padding:10px; display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); gap:12px; align-items:center; overflow:hidden; border:1px solid #b9e3e2; border-radius:22px; background:linear-gradient(135deg,#faffff,#edf9f7); }
 .hospital-profile-illustration { position:relative; height:100%; min-height:0; overflow:hidden; border-radius:17px; background:#dff4fb; }
 .hospital-profile-illustration svg { display:block; width:100%; height:100%; object-fit:cover; }
 .hospital-profile-illustration > span { position:absolute; left:8px; bottom:7px; padding:3px 7px; border-radius:99px; color:#164e63; background:rgba(255,255,255,.88); font-size:9px; font-weight:800; }
 .hospital-profile-identity { min-width:0; padding:4px 6px; }
-.hospital-profile-kicker { display:inline-block; margin-bottom:12px; padding:7px 13px; border-radius:99px; color:#fff; background:#08775c; font-size:13px; font-weight:900; text-transform:uppercase; }
+.hospital-profile-kicker { display:inline-block; margin-bottom:8px; padding:7px 13px; border-radius:99px; color:#fff; background:#08775c; font-size:13px; font-weight:900; text-transform:uppercase; }
 .hospital-profile-identity h2 { margin:0 0 7px !important; color:#152d3e !important; font-size:21px !important; line-height:1.12 !important; overflow-wrap:anywhere; }
 .hospital-profile-identity p { margin:0; color:#435b68; font-size:12px; font-weight:750; line-height:1.35; }
-.hospital-profile-tag { margin-top:13px; color:#087e83; font-size:10px; font-weight:850; }
+.hospital-profile-tag { margin-top:8px; color:#087e83; font-size:10px; font-weight:850; }
 .hospital-profile-tag span { display:inline-grid; place-items:center; width:20px; height:20px; margin-right:5px; border-radius:5px; color:#fff; background:#16a49b; font-size:14px; }
 .hospital-profile-kpis { min-width:0; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px !important; }
 .hospital-profile-kpis .existing-report-kpi { min-height:0; padding:12px 11px 10px; display:flex; flex-direction:column; justify-content:center; border-radius:20px; }
@@ -517,6 +517,53 @@ body.enterprise-nav-collapsed .viewport-stage { margin-left: 0; }
 .hospital-profile-kpis .kpi-idrg strong { color:#16803b; }
 .hospital-profile-kpis .kpi-difference { background:#fff0f0; border-color:#f4d1d1; }
 .hospital-profile-kpis .kpi-percentage { background:#fff1f1; border-color:#f4d1d1; }
+.rbkp-impact-slide { padding:0 48px 132px !important; background:url("../img/kemenkes-ppt-background.png") center / 100% 100% no-repeat !important; }
+.rbkp-impact-slide .existing-report-title { height:88px; margin:0 -48px; padding:0 64px; background:transparent !important; border:0 !important; box-shadow:none !important; }
+.rbkp-impact-slide .existing-report-title h1 { color:#064b55 !important; font-size:36px !important; }
+.rbkp-impact-slide .existing-report-title p { margin:4px 0 0; color:#42636a; font-size:15px; font-weight:650; line-height:1.25; }
+.rbkp-impact-slide .existing-period-badge { position:static !important; transform:none !important; flex:0 0 310px; color:#fff !important; background:#ca0017 !important; border:0 !important; border-radius:999px !important; }
+.rbkp-impact-slide .existing-report-content { width:100%; height:calc(100% - 88px); padding:12px 10px 18px; display:block; overflow:hidden; box-sizing:border-box; }
+.rbkp-impact-layout { width:100%; height:100%; min-height:0; display:grid; grid-template-rows:1.08fr 1fr; gap:12px; color:#123b45; }
+.rbkp-impact-case-section,.rbkp-impact-money-section { min-height:0; padding:12px 14px; display:grid; gap:9px; border:1px solid #c4e7df; border-radius:18px; background:rgba(255,255,255,.88); box-shadow:0 4px 12px rgba(23,78,70,.05); }
+.rbkp-impact-case-section { grid-template-rows:auto auto minmax(68px,1fr) auto; }
+.rbkp-impact-money-section { grid-template-rows:auto auto minmax(0,1fr); }
+.rbkp-impact-section-title { margin:0 !important; color:#087e83 !important; font-size:19px !important; font-weight:900 !important; line-height:1.15; }
+.rbkp-impact-section-title small { color:#647982; font-size:12px; font-weight:700; }
+.rbkp-impact-case-kpis,.rbkp-impact-money-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.rbkp-impact-kpi { min-width:0; min-height:70px; padding:9px 14px; display:flex; flex-direction:column; justify-content:center; border:1px solid #d5eae5; border-radius:14px; background:#eaf7f1; box-shadow:0 3px 9px rgba(23,78,70,.05); }
+.rbkp-impact-kpi span { color:#46616a; font-size:13px; font-weight:750; line-height:1.2; }
+.rbkp-impact-kpi strong { margin-top:5px; color:#07575b; font-size:22px; line-height:1.08; font-weight:900; overflow-wrap:anywhere; }
+.rbkp-impact-kpi small { margin-top:3px; color:#6c8189; font-size:10px; line-height:1.2; }
+.rbkp-impact-kpi.kpi-rbkp-cases { background:#e8f7f1; border-color:#b9e3d6; }
+.rbkp-impact-kpi.kpi-case-change { background:#f0f5ff; border-color:#d4def8; }
+.rbkp-impact-kpi.kpi-case-change strong { color:#3157a4; }
+.rbkp-impact-kpi.kpi-ina { background:#fff7e8; border-color:#f1dfba; }
+.rbkp-impact-kpi.kpi-ina strong { color:#ae5f14; }
+.rbkp-impact-kpi.kpi-mirroring { background:#eef7ff; border-color:#c8e1f7; }
+.rbkp-impact-kpi.kpi-mirroring strong { color:#16618a; }
+.rbkp-impact-kpi.kpi-post-idrg { background:#edf8ef; border-color:#cbe8d0; }
+.rbkp-impact-kpi.kpi-post-idrg strong { color:#16803b; }
+.rbkp-impact-comparisons { min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.rbkp-impact-compare { min-width:0; overflow:hidden; border:1px solid #b9e3e2; border-radius:18px; background:#fff; box-shadow:0 4px 12px rgba(23,78,70,.06); }
+.rbkp-impact-compare h3 { margin:0 !important; padding:7px 12px; color:#fff !important; background:linear-gradient(100deg,#087e83,#119b8e); font-size:13px !important; line-height:1.15; }
+.rbkp-impact-compare-body { min-height:66px; padding:7px 10px; display:grid; grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr) minmax(100px,.75fr); align-items:center; gap:7px; }
+.rbkp-impact-compare-source,.rbkp-impact-compare-result { min-width:0; padding:12px 10px; border-radius:13px; background:#eff8f5; text-align:center; }
+.rbkp-impact-compare-source span,.rbkp-impact-compare-result span,.rbkp-impact-delta span { display:block; color:#47616a; font-size:11px; font-weight:750; line-height:1.2; }
+.rbkp-impact-compare-source strong,.rbkp-impact-compare-result strong { display:block; margin-top:4px; color:#123b45; font-size:16px; line-height:1.1; font-weight:900; overflow-wrap:anywhere; }
+.rbkp-impact-compare-result strong { color:#16803b; }
+.rbkp-impact-compare-arrow { color:#078b83; font-size:27px; font-weight:900; text-align:center; }
+.rbkp-impact-delta { min-width:0; padding-left:12px; border-left:2px solid #d5e7e4; }
+.rbkp-impact-delta strong { display:block; margin-top:4px; font-size:15px; line-height:1.1; font-weight:900; overflow-wrap:anywhere; }
+.rbkp-impact-delta em { display:block; margin-top:3px; color:#61727b; font-size:10px; font-style:normal; font-weight:800; }
+.rbkp-impact-flow-row { display:grid; grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 22px minmax(0,1fr) 28px minmax(0,1fr); gap:8px; align-items:center; }
+.rbkp-impact-flow-card { min-width:0; min-height:58px; padding:7px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1px solid #d3eae3; border-radius:12px; background:rgba(255,255,255,.88); text-align:center; }
+.rbkp-impact-flow-card span { color:#536d73; font-size:11px; font-weight:750; line-height:1.2; }
+.rbkp-impact-flow-card strong { margin-top:4px; color:#123b45; font-size:17px; line-height:1.1; font-weight:900; overflow-wrap:anywhere; }
+.rbkp-impact-flow-card.is-result { border-color:#8fd1bf; background:#dff4e9; }
+.rbkp-impact-flow-card.is-result strong { color:#087e52; }
+.rbkp-impact-flow-symbol { color:#0b8e83; font-size:23px; font-weight:900; text-align:center; }
+.rbkp-impact-flow-note { margin-top:0; padding:5px 10px; color:#50656d; background:rgba(255,255,255,.76); border-radius:10px; font-size:10px; line-height:1.2; }
+.rbkp-impact-flow-note strong { color:#123b45; }
 .hospital-rbkp-outcomes { flex:0 0 90px; display:grid; grid-template-columns:minmax(0,1fr) 38px minmax(0,1.22fr) minmax(0,.9fr); gap:10px; align-items:center; padding:10px 18px; border:1px solid #b9e3e2; border-radius:22px; background:rgba(255,255,255,.9); }
 .hospital-rbkp-outcomes article { min-width:0; display:flex; align-items:center; gap:14px; }
 .hospital-rbkp-outcomes .outcome-icon { flex:none; color:#12a495; font-size:43px; line-height:1; }

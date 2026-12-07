@@ -1482,7 +1482,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                 <div style="font-size:11px; color:#64748b; font-weight:600;">Pendapatan iDRG</div>
                 <div style="font-size:22px; font-weight:900; color:#0369a1; line-height:1;">${fmtM(eksistingIdrg)}</div>
               </div>
-            </div>
+            </article>
           </div>
           <div style="border-top:1px solid #f1f5f9; padding-top:8px;">
             <div style="font-size:11px; font-weight:700; color:#64748b; margin-bottom:6px;">RINCIAN KASUS EKSISTING RS:</div>
@@ -1521,7 +1521,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                 <div style="font-size:11px; color:#64748b; font-weight:600;">Pendapatan iDRG</div>
                 <div style="font-size:22px; font-weight:900; color:#0369a1; line-height:1;">${fmtM(regionalIdrg)}</div>
               </div>
-            </div>
+            </article>
             <!-- MARKET SHARE BADGE -->
             <div style="background:linear-gradient(135deg,#16a34a,#15803d); border-radius:8px; padding:10px 14px; text-align:center; flex-shrink:0; margin-left:4px; min-width:90px;">
               <div style="font-size:10px; font-weight:700; color:#bbf7d0; text-transform:uppercase; letter-spacing:0.4px;">MARKET<br>SHARE</div>
@@ -2846,61 +2846,35 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     const levels = [1, 2, 3, 4];
     const levelNamesLocal = { 0: "Tidak Kompeten", 1: "Dasar", 2: "Madya", 3: "Utama", 4: "Paripurna" };
-    const rows = Object.fromEntries(levels.map((rank) => [rank, { existing: 0, retained: 0, shifted: 0 }]));
+    const rows = Object.fromEntries(levels.map((rank) => [rank, metric(target.severity?.[rank])]));
     const serviceCounts = Object.fromEntries([0, ...levels].map((rank) => [rank, 0]));
     const profileServices = [...new Set((data.services || []).filter((service) => !isUnmappedService(service)))];
     if (!profileServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) profileServices.push("FORENSIK DAN MEDIKOLEGAL");
     const incompetentServices = [];
     const totalCases = Number(target.total?.[CASES]) || 0;
-    let existingCases = 0;
-    let retainedCases = 0;
-    let shiftedCases = 0;
-    let retainedIdrg = 0;
 
     profileServices.forEach((service) => {
       const serviceData = target.services?.[service];
       const competency = getCompetency(target, service);
       if (serviceCounts[competency] !== undefined) serviceCounts[competency]++;
       if (competency === 0) incompetentServices.push(service);
-      levels.forEach((rank) => {
-        const item = severityMetric(serviceData, rank);
-        const cases = Number(item[CASES]) || 0;
-        const eligible = canServeLevel(competency, rank);
-        rows[rank].existing += cases;
-        existingCases += cases;
-        if (eligible) {
-          rows[rank].retained += cases;
-          retainedCases += cases;
-          retainedIdrg += Number(item[IDRG]) || 0;
-        } else {
-          rows[rank].shifted += cases;
-          shiftedCases += cases;
-        }
-      });
     });
 
-    levels.forEach((rank) => {
-      const total = rows[rank].existing;
-      const retained = rows[rank].retained;
-      rows[rank].retentionPct = total ? (retained / total) * 100 : 0;
-    });
-    const outsideRbkpCases = Math.max(0, totalCases - existingCases);
-    const outsideRbkpPct = totalCases ? (outsideRbkpCases / totalCases) * 100 : 0;
-    const shiftedPct = existingCases ? (shiftedCases / existingCases) * 100 : 0;
-    const retainedPct = existingCases ? (retainedCases / existingCases) * 100 : 0;
+    const levelZero = state.excludeUnmapped ? createZeroMetric() : metric(target.unclassified);
+    const existingTotals = sumMetrics([...levels.map((rank) => rows[rank]), levelZero]);
     const existingCaseShare = data.regional?.total?.[CASES] ? target.total[CASES] / data.regional.total[CASES] : 0;
     const deltaIdrgVsIna = (Number(target.total?.[IDRG]) || 0) - (Number(target.total?.[INA]) || 0);
     const deltaPercent = target.total?.[INA] ? deltaIdrgVsIna / target.total[INA] : 0;
     const activePeriodLabel = activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–14 Okt 2026";
-    if (title) title.textContent = `Profil RS · Eksisting dan RBKP – ${target.name}`;
+    if (title) title.textContent = `Profil RS · Kasus Eksisting – ${target.name}`;
 
     const competencyCards = [1, 2, 3, 4].map((rank) => {
       return `<article class="hospital-competency-card level-${rank}"><span>${levelNamesLocal[rank]}</span><strong>${serviceCounts[rank]}</strong><small>layanan</small></article>`;
     }).join("");
-    const comparisonRows = levels.map((rank) => {
-      const row = rows[rank];
-      row.existingPct = existingCases ? (row.existing / existingCases) * 100 : 0;
-      return `<tr><td style="font-weight:800;">${levelNamesLocal[rank]}</td><td class="num">${formatNumber(row.existing)}</td><td class="num" style="font-weight:750;">${row.existingPct.toFixed(2).replace(".", ",")}%</td><td class="num" style="color:#087f5b;font-weight:800;">${formatNumber(row.retained)}</td><td class="num" style="color:#be123c;">${formatNumber(row.shifted)}</td><td class="num">${row.retentionPct.toFixed(1).replace(".", ",")}%</td></tr>`;
+    const comparisonRows = [...levels.map((rank) => [levelNamesLocal[rank], rows[rank]]), ["Level 0 / Belum Mapping", levelZero]].map(([label, row], index) => {
+      const caseShare = totalCases ? (row[CASES] / totalCases) * 100 : 0;
+      const rowStyle = index === 4 && state.excludeUnmapped ? " style=\"display:none\"" : "";
+      return `<tr${rowStyle}><td style="font-weight:800;">${label}</td><td class="num">${formatNumber(row[CASES])}</td><td class="num" style="font-weight:750;">${caseShare.toFixed(2).replace(".", ",")}%</td><td class="num">${formatMoneyUnit(row[INA])}</td><td class="num" style="font-weight:750;">${formatMoneyUnit(row[IDRG])}</td></tr>`;
     }).join("");
 
     container.innerHTML = `
@@ -2918,7 +2892,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               <span class="hospital-profile-kicker">Profil Rumah Sakit</span>
               <h2>${escapeHtml(target.name)}</h2>
               <p>${escapeHtml(target.city || "Lokasi tidak tersedia")}${target.province ? ` · ${escapeHtml(target.province)}` : ""} · Kelas ${escapeHtml(target.class || "—")}</p>
-              <div class="hospital-profile-tag"><span aria-hidden="true">✚</span> Data fasilitas terpilih</div>
+              <div class="hospital-profile-tag"><span aria-hidden="true">✚</span> Kondisi kasus eksisting</div>
             </div>
           </article>
           <section class="existing-report-kpis hospital-profile-kpis">
@@ -2929,25 +2903,19 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
           </section>
         </section>
-        <section class="hospital-rbkp-outcomes">
-          <article class="outcome-retained"><span class="outcome-icon" aria-hidden="true">▰</span><div><b>KASUS TETAP SETELAH RBKP</b><strong>${formatNumber(retainedCases)} <small>(${retainedPct.toFixed(1).replace(".", ",")}%)</small></strong><em>dari kasus terpetakan</em></div></article>
-          <span class="outcome-arrow" aria-hidden="true">››</span>
-          <article class="outcome-referred"><span class="outcome-icon" aria-hidden="true">▰</span><div><b>KASUS DIRUJUK KARENA KOMPETENSI</b><strong>${formatNumber(shiftedCases)}</strong><em>${shiftedPct.toFixed(1).replace(".", ",")} dari kasus terpetakan</em></div></article>
-          <article class="outcome-idrg"><span class="outcome-icon" aria-hidden="true">▤</span><div><b>iDRG PASCA RBKP</b><strong>${formatMoneyUnit(retainedIdrg)}</strong></div></article>
-        </section>
         <section class="hospital-profile-main">
           <article class="hospital-profile-table-card">
-            <header class="hospital-panel-title"><span aria-hidden="true">▥</span><h3>Perbandingan Kompetensi Kasus</h3></header>
-            <div class="hospital-table-subhead"><h4>Eksisting vs setelah aturan RBKP</h4><span><strong>${formatNumber(existingCases)}</strong> kasus terpetakan</span></div>
-            <div class="hospital-rbkp-table-wrap"><table class="hospital-rbkp-table"><thead><tr><th>Tingkat Kasus</th><th>Kasus Eksisting</th><th>% Kasus Eksisting</th><th>Tetap di RS<br><small>(setelah RBKP)</small></th><th>Dirujuk<br><small>(karena kompetensi)</small></th><th>Retensi RBKP</th></tr></thead><tbody>${comparisonRows}</tbody><tfoot><tr><th>TOTAL RBKP</th><th>${formatNumber(existingCases)}</th><th>100,00%</th><th>${formatNumber(retainedCases)}</th><th>${formatNumber(shiftedCases)}</th><th>${retainedPct.toFixed(1).replace(".", ",")}%</th></tr></tfoot></table></div>
-            <div class="hospital-rbkp-reconciliation"><strong>${formatNumber(outsideRbkpCases)} kasus (${outsideRbkpPct.toFixed(2).replace(".", ",")}%) di luar cakupan RBKP</strong><span>Belum Mapping atau level kasus 0. Tetap termasuk Total Kasus pada scorecard, tetapi tidak dibagi ke kasus tetap/dirujuk.</span></div>
+            <header class="hospital-panel-title"><span aria-hidden="true">▥</span><h3>Kasus Eksisting Menurut Tingkat</h3></header>
+            <div class="hospital-table-subhead"><h4>Kasus dan pendapatan saat ini</h4><span><strong>${formatNumber(totalCases)}</strong> total kasus · <strong>${formatNumber(existingTotals[CASES])}</strong> terinci</span></div>
+            <div class="hospital-rbkp-table-wrap"><table class="hospital-rbkp-table"><thead><tr><th>Tingkat Kasus</th><th>Kasus Eksisting</th><th>% Kasus</th><th>INA-CBG (Rp miliar)</th><th>iDRG (Rp miliar)</th></tr></thead><tbody>${comparisonRows}</tbody><tfoot><tr><th>TOTAL</th><th>${formatNumber(existingTotals[CASES])}</th><th>${totalCases ? (existingTotals[CASES] / totalCases * 100).toFixed(2).replace(".", ",") : "0,00"}%</th><th>${formatMoneyUnit(existingTotals[INA])}</th><th>${formatMoneyUnit(existingTotals[IDRG])}</th></tr></tfoot></table></div>
+            <div class="hospital-rbkp-reconciliation"><strong>${formatNumber(totalCases)} kasus eksisting · ${formatPercent(existingCaseShare)} dari total regional</strong><span>${state.excludeUnmapped ? "Kasus Level 0 dikecualikan mengikuti filter aktif." : "Rincian Level 0/Belum Mapping ditampilkan terpisah."} Pendapatan mengikuti tarif aktif pada dataset.</span></div>
           </article>
           <aside class="hospital-profile-competency">
             <header class="hospital-panel-title"><span aria-hidden="true">▱</span><h3>Komposisi Kompetensi RS</h3></header>
             <div class="hospital-competency-subhead"><h4>Layanan yang dimiliki</h4><span><strong>${profileServices.length}</strong> layanan dianalisis · <strong>${profileServices.length - serviceCounts[0]}</strong> kompeten</span></div>
             <div class="hospital-competency-cards">${competencyCards}</div>
             <div class="hospital-incompetent-note"><strong>Layanan tidak kompeten (${serviceCounts[0]}):</strong> ${incompetentServices.length ? incompetentServices.map((service) => escapeHtml(formatService(service))).join(", ") : "Tidak ada"}</div>
-            <div class="hospital-simulation-note"><span aria-hidden="true">ⓘ</span><div><strong>Catatan simulasi</strong><br>Perhitungan menunjukkan kesesuaian kompetensi. Simulasi belum memasukkan kapasitas tempat tidur, rujukan balik, atau tambahan kasus dari RS lain.</div></div>
+            <div class="hospital-simulation-note"><span aria-hidden="true">ⓘ</span><div><strong>Sumber kompetensi</strong><br>Komposisi layanan mengikuti master kompetensi RS versi November.</div></div>
           </aside>
         </section>
       </div>`;
@@ -6779,73 +6747,79 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     if (recap.length === 0) return; // belum ada data
 
     let existingCases = 0, projectedCases = 0;
-    let existingIna = 0, projectedIdrg = 0;
+    let existingIna = 0, mirroringIdrg = 0, projectedIdrg = 0;
+    let addedCases = 0, exitedCases = 0;
     recap.forEach(r => {
       existingCases  += r.baselineCases  || 0;
       existingIna    += r.baselineIna    || 0;
+      mirroringIdrg   += r.baselineIdrg   || 0;
       projectedCases += r.projectedCases || 0;
       projectedIdrg  += r.projectedIdrg  || 0;
+      addedCases     += r.addCases       || 0;
+      exitedCases    += r.lossCases      || 0;
     });
     const deltaCases = projectedCases - existingCases;
-    const pctCases   = existingCases ? (deltaCases / existingCases) * 100 : 0;
-    const deltaRev   = projectedIdrg - existingIna;
-    const pctRev     = existingIna   ? (deltaRev   / existingIna)   * 100 : 0;
-    
-    const fmtSign = val => val > 0 ? "▲" : val < 0 ? "▼" : "";
-    
-    slide.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:20px; padding: 20px 40px; font-family:'Plus Jakarta Sans', sans-serif; background: #f8fafc; height: 100%;">
-        
-        <div style="display:flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 20px;">
-          <div style="background: #2f6f74; color: #fff; padding: 12px 30px; border-radius: 10px; font-size: 20px; font-weight: 800; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 350px;">
-            INA CBGs &amp;<br>Rujukan Berjenjang
-          </div>
-          
-          <div style="color: #66b595; font-size: 60px; font-weight: bold; line-height: 1;">
-            ➔
-          </div>
-          
-          <div style="background: #ced54f; color: #fff; padding: 12px 30px; border-radius: 10px; font-size: 24px; font-weight: 800; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 350px; display: flex; align-items: center; justify-content: center; height: 60px;">
-            iDRG &amp; RBKP
-          </div>
-        </div>
-        
-        <!-- KASUS -->
-        <div style="position: relative; margin-bottom: 30px;">
-          <div style="background: #2f6f74; color: white; padding: 8px 20px; border-radius: 20px 20px 0 0; width: 200px; font-size: 18px; font-weight: bold; position: absolute; top: -30px; left: 0;">
-            Kasus
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; background: #fff; border-radius: 0 10px 10px 10px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); text-align: center;">
-            <div style="background: #215155; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Total Kasus</div>
-            <div style="background: #50b094; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Kenaikan Kasus</div>
-            <div style="background: #5db9ae; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Persentase</div>
-            <div style="background: #dbdc48; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Total Kasus</div>
-            
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #b73239;">${formatNumber(existingCases)}</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #6db194;">${fmtSign(deltaCases)} ${formatNumber(Math.abs(deltaCases))}</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #69b6ad;">${fmtSign(pctCases)} ${formatNumber(Math.abs(pctCases), 2)}%</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #c4ba47;">${formatNumber(projectedCases)}</div>
-          </div>
-        </div>
+    const pctCases = existingCases ? deltaCases / existingCases : 0;
+    const retainedCases = Math.max(0, existingCases - exitedCases);
+    const deltaVsMirroring = projectedIdrg - mirroringIdrg;
+    const pctVsMirroring = mirroringIdrg ? deltaVsMirroring / mirroringIdrg : 0;
+    const deltaVsIna = projectedIdrg - existingIna;
+    const pctVsIna = existingIna ? deltaVsIna / existingIna : 0;
+    const showDeltaMoney = (value) => `${value > 0 ? "+" : ""}${formatMoneyUnit(value)}`;
+    const deltaColor = (value) => value > 0 ? "#15803d" : value < 0 ? "#b91c1c" : "#334155";
+    const fmtPct = (value) => `${value > 0 ? "+" : ""}${(value * 100).toFixed(2).replace(".", ",")}%`;
+    const periodLabel = DATASET_PERIODS[activeDatasetKey]?.periodDisplay || "Mengikuti filter dataset";
+    const periodBadge = document.querySelector('[data-slide="22"] .existing-period-badge');
+    if (periodBadge) periodBadge.innerHTML = `Data Spending iDRG<br><strong>${escapeHtml(periodLabel)}</strong>`;
 
-        <!-- PENDAPATAN -->
-        <div style="position: relative;">
-          <div style="background: #2f6f74; color: white; padding: 8px 20px; border-radius: 20px 20px 0 0; width: 200px; font-size: 18px; font-weight: bold; position: absolute; top: -30px; left: 0;">
-            Pendapatan
+    slide.innerHTML = `
+      <div class="rbkp-impact-layout">
+        <section class="rbkp-impact-case-section">
+          <h2 class="rbkp-impact-section-title">Dampak pada Jumlah Kasus</h2>
+          <div class="rbkp-impact-case-kpis">
+            <article class="rbkp-impact-kpi"><span>Kasus Eksisting</span><strong>${formatNumber(existingCases)}</strong><small>Kasus sebelum simulasi RBKP</small></article>
+            <article class="rbkp-impact-kpi kpi-rbkp-cases"><span>Kasus Pasca RBKP</span><strong>${formatNumber(projectedCases)}</strong><small>Setelah penyesuaian kompetensi</small></article>
+            <article class="rbkp-impact-kpi kpi-case-change"><span>Perubahan Kasus</span><strong>${deltaCases > 0 ? "+" : ""}${formatNumber(deltaCases)}</strong><small>${fmtPct(pctCases)} dibanding eksisting</small></article>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; background: #fff; border-radius: 0 10px 10px 10px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); text-align: center;">
-            <div style="background: #215155; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Pendapatan INA CBGs:</div>
-            <div style="background: #50b094; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Selisih Pendapatan:</div>
-            <div style="background: #5db9ae; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Persentase:</div>
-            <div style="background: #dbdc48; color: white; padding: 10px; font-weight: bold; font-size: 15px;">Pendapatan iDRG:</div>
-            
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #b73239;">${formatNumber(existingIna / 1e9, 2)} M</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #6db194;">${fmtSign(deltaRev)} ${formatNumber(Math.abs(deltaRev) / 1e9, 2)} M</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #69b6ad;">${fmtSign(pctRev)} ${formatNumber(Math.abs(pctRev), 2)}%</div>
-            <div style="padding: 20px; font-size: 32px; font-weight: 900; color: #c4ba47;">${formatNumber(projectedIdrg / 1e9, 2)} M</div>
+          <div class="rbkp-impact-flow-row">
+            <div class="rbkp-impact-flow-card"><span>Kasus Eksisting</span><strong>${formatNumber(existingCases)}</strong></div>
+            <div class="rbkp-impact-flow-symbol" aria-hidden="true">→</div>
+            <div class="rbkp-impact-flow-card"><span>Tetap di RS</span><strong>${formatNumber(retainedCases)}</strong></div>
+            <div class="rbkp-impact-flow-symbol" aria-hidden="true">+</div>
+            <div class="rbkp-impact-flow-card"><span>Kasus masuk</span><strong>${formatNumber(addedCases)}</strong></div>
+            <div class="rbkp-impact-flow-symbol" aria-hidden="true">→</div>
+            <div class="rbkp-impact-flow-card is-result"><span>Kasus Pasca RBKP</span><strong>${formatNumber(projectedCases)}</strong></div>
           </div>
-        </div>
-        
+          <div class="rbkp-impact-flow-note"><strong>Kasus keluar/dirujuk karena kompetensi:</strong> ${formatNumber(exitedCases)} kasus.</div>
+        </section>
+        <section class="rbkp-impact-money-section">
+          <h2 class="rbkp-impact-section-title">Dampak pada Pendapatan <small>(Rp miliar)</small></h2>
+          <div class="rbkp-impact-money-kpis">
+            <article class="rbkp-impact-kpi kpi-ina"><span>INA-CBG Eksisting</span><strong>${formatMoneyUnit(existingIna)}</strong><small>Baseline pendapatan</small></article>
+            <article class="rbkp-impact-kpi kpi-mirroring"><span>iDRG Mirroring</span><strong>${formatMoneyUnit(mirroringIdrg)}</strong><small>Kasus eksisting · tarif aktif</small></article>
+            <article class="rbkp-impact-kpi kpi-post-idrg"><span>iDRG Pasca RBKP</span><strong>${formatMoneyUnit(projectedIdrg)}</strong><small>Pendapatan setelah simulasi</small></article>
+          </div>
+          <div class="rbkp-impact-comparisons">
+            <article class="rbkp-impact-compare">
+              <h3>iDRG Mirroring → Pasca RBKP</h3>
+              <div class="rbkp-impact-compare-body">
+                <div class="rbkp-impact-compare-source"><span>Mirroring</span><strong>${formatMoneyUnit(mirroringIdrg)}</strong></div>
+                <div class="rbkp-impact-compare-arrow" aria-hidden="true">→</div>
+                <div class="rbkp-impact-compare-result"><span>Pasca RBKP</span><strong>${formatMoneyUnit(projectedIdrg)}</strong></div>
+                <div class="rbkp-impact-delta"><span>Selisih</span><strong style="color:${deltaColor(deltaVsMirroring)}">${showDeltaMoney(deltaVsMirroring)}</strong><em style="color:${deltaColor(deltaVsMirroring)}">${fmtPct(pctVsMirroring)}</em></div>
+              </div>
+            </article>
+            <article class="rbkp-impact-compare">
+              <h3>INA-CBG Eksisting → iDRG Pasca RBKP</h3>
+              <div class="rbkp-impact-compare-body">
+                <div class="rbkp-impact-compare-source"><span>INA-CBG</span><strong>${formatMoneyUnit(existingIna)}</strong></div>
+                <div class="rbkp-impact-compare-arrow" aria-hidden="true">→</div>
+                <div class="rbkp-impact-compare-result"><span>iDRG Pasca RBKP</span><strong>${formatMoneyUnit(projectedIdrg)}</strong></div>
+                <div class="rbkp-impact-delta"><span>Selisih</span><strong style="color:${deltaColor(deltaVsIna)}">${showDeltaMoney(deltaVsIna)}</strong><em style="color:${deltaColor(deltaVsIna)}">${fmtPct(pctVsIna)}</em></div>
+              </div>
+            </article>
+          </div>
+        </section>
       </div>
     `;
   }
@@ -7404,6 +7378,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const pctGrandPascaIna = grandEksIna ? ((grandPascaRp - grandEksIna) / grandEksIna) : 0;
     const pctGrandNetKasus = grandEksKasus ? (grandNetKasus / grandEksKasus) : 0;
     const pctGrandRetensi = grandEksKasus ? (grandPascaKasus / grandEksKasus) : 0;
+
     
     let htmlHeader = `
       <div style="display: flex; gap: 12px; margin-bottom: 12px;">
