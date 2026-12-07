@@ -547,6 +547,20 @@
     return uniqueServices.filter((service) => !isUnmappedService(service) && getCompetency(hospital, service) > 0);
   }
 
+  function getHospitalExistingMetrics(hospital) {
+    const services = getTableServicesForTarget(hospital);
+    const serviceMetrics = services.map((service) => hospital?.services?.[service]).filter(Boolean);
+    const total = sumMetrics(serviceMetrics.map((service) => metric(service.total)));
+    const severity = Object.fromEntries(severityRanks.map((rank) => [
+      rank,
+      sumMetrics(serviceMetrics.map((service) => severityMetric(service, rank)))
+    ]));
+    const unclassified = state.excludeUnmapped
+      ? createZeroMetric()
+      : sumMetrics(serviceMetrics.map((service) => metric(service.unclassified)));
+    return { services, serviceMetrics, total, severity, unclassified };
+  }
+
   function canServeLevel(competency, level) {
     return level >= 1 && level <= 4 && competency >= 1 && competency <= 4 && (competency === level || competency === level + 1);
   }
@@ -750,13 +764,12 @@
 
   function renderExistingSlide() {
     const target = targetHospital();
-    const delta = target.total[IDRG] - target.total[INA];
-    const deltaPercent = target.total[INA] ? delta / target.total[INA] : 0;
-    const unclassifiedCases = state.excludeUnmapped ? 0 : metric(target.unclassified)[CASES];
-    const severityTotals = Object.fromEntries(severityRanks.map((rank) => [rank,
-      sumMetrics(data.services.map((service) => severityMetric(target.services?.[service], rank))),
-    ]));
-    const rankedServices = getTableServicesForTarget(target)
+    const existing = getHospitalExistingMetrics(target);
+    const delta = existing.total[IDRG] - existing.total[INA];
+    const deltaPercent = existing.total[INA] ? delta / existing.total[INA] : 0;
+    const unclassifiedCases = existing.unclassified[CASES];
+    const severityTotals = existing.severity;
+    const rankedServices = existing.services
       .map((service) => ({ service, total: metric(target.services?.[service]?.total) }))
       .sort((a, b) => b.total[CASES] - a.total[CASES] || a.service.localeCompare(b.service));
     const displayCases = (value) => value ? formatNumber(value) : "—";
@@ -765,9 +778,9 @@
     document.getElementById("slide1Title").textContent = `Kasus Eksisting Per Layanan - ${target.name}`;
     document.getElementById("existingSlide").innerHTML = `
       <div class="existing-report-kpis">
-        <article class="existing-report-kpi kpi-cases"><span>Total Kasus:</span><strong>${formatNumber(target.total[CASES])}</strong><em>Jumlah kasus eklaim</em></article>
-        <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG:</span><strong>${formatMoney(target.total[INA])}</strong><em>${activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–15 Okt 2026"}</em></article>
-        <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG:</span><strong>${formatMoney(target.total[IDRG])}</strong><em>${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "Tarif iDRG aktif"}</em></article>
+        <article class="existing-report-kpi kpi-cases"><span>Total Kasus:</span><strong>${formatNumber(existing.total[CASES])}</strong><em>${state.excludeUnmapped ? "Level 0 dan kasus belum terklasifikasi dikecualikan" : "Semua layanan; kasus belum terklasifikasi ditampilkan terpisah"}</em></article>
+        <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG:</span><strong>${formatMoney(existing.total[INA])}</strong><em>${activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–15 Okt 2026"}</em></article>
+        <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG:</span><strong>${formatMoney(existing.total[IDRG])}</strong><em>${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "Tarif iDRG aktif"}</em></article>
         <article class="existing-report-kpi kpi-difference ${delta < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan:</span><strong>${formatMoney(delta)}</strong><em>iDRG − INA-CBG</em></article>
         <article class="existing-report-kpi kpi-percentage ${delta < 0 ? "is-loss" : "is-gain"}"><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
       </div>
@@ -791,7 +804,7 @@
             ${rankedServices.map(({ service, total }, index) => {
               const item = target.services?.[service];
               const competency = getCompetency(target, service);
-              const caseShare = target.total[CASES] ? total[CASES] / target.total[CASES] : 0;
+              const caseShare = existing.total[CASES] ? total[CASES] / existing.total[CASES] : 0;
               return `<tr><td class="matrix-no">${index + 1}</td><td class="matrix-service">${escapeHtml(formatService(service))}</td><td class="matrix-competency">${levelNames[competency]}</td><td class="matrix-total matrix-summary num">${displayCases(total[CASES])}</td><td class="matrix-share matrix-summary num">${formatPercent(caseShare)}</td><td class="matrix-total-ina matrix-summary num">${displayMoney(total[INA])}</td><td class="matrix-total-idrg matrix-summary num">${displayMoney(total[IDRG])}</td>${severityRanks.map((rank) => {
                 const value = severityMetric(item, rank);
                 let cellStyle = "";
@@ -804,7 +817,7 @@
               }).join("")}</tr>`;
             }).join("")}
           </tbody>
-          <tfoot><tr><td></td><td colspan="2">Total D–M–U–P · ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi</td><td class="matrix-total matrix-summary num">${formatNumber(target.total[CASES])}</td><td class="matrix-share matrix-summary num">100%</td><td class="matrix-total-ina matrix-summary num">${formatMatrixMoney(target.total[INA])}</td><td class="matrix-total-idrg matrix-summary num">${formatMatrixMoney(target.total[IDRG])}</td>${severityRanks.map((rank) => { const value = severityTotals[rank]; return `<td class="num">${formatNumber(value[CASES])}</td><td class="num">${formatMatrixMoney(value[INA])}</td><td class="num">${formatMatrixMoney(value[IDRG])}</td>`; }).join("")}</tr></tfoot>
+          <tfoot><tr><td></td><td colspan="2">Total D–M–U–P · ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi</td><td class="matrix-total matrix-summary num">${formatNumber(existing.total[CASES])}</td><td class="matrix-share matrix-summary num">100%</td><td class="matrix-total-ina matrix-summary num">${formatMatrixMoney(existing.total[INA])}</td><td class="matrix-total-idrg matrix-summary num">${formatMatrixMoney(existing.total[IDRG])}</td>${severityRanks.map((rank) => { const value = severityTotals[rank]; return `<td class="num">${formatNumber(value[CASES])}</td><td class="num">${formatMatrixMoney(value[INA])}</td><td class="num">${formatMatrixMoney(value[IDRG])}</td>`; }).join("")}</tr></tfoot>
         </table>
       </div>`;
   }
@@ -2846,12 +2859,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     const levels = [1, 2, 3, 4];
     const levelNamesLocal = { 0: "Tidak Kompeten", 1: "Dasar", 2: "Madya", 3: "Utama", 4: "Paripurna" };
-    const rows = Object.fromEntries(levels.map((rank) => [rank, metric(target.severity?.[rank])]));
     const serviceCounts = Object.fromEntries([0, ...levels].map((rank) => [rank, 0]));
+    const existing = getHospitalExistingMetrics(target);
     const profileServices = [...new Set((data.services || []).filter((service) => !isUnmappedService(service)))];
     if (!profileServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) profileServices.push("FORENSIK DAN MEDIKOLEGAL");
+    const profileTotal = existing.total;
+    const rows = existing.severity;
     const incompetentServices = [];
-    const totalCases = Number(target.total?.[CASES]) || 0;
+    const totalCases = profileTotal[CASES] || 0;
 
     profileServices.forEach((service) => {
       const serviceData = target.services?.[service];
@@ -2860,11 +2875,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       if (competency === 0) incompetentServices.push(service);
     });
 
-    const levelZero = state.excludeUnmapped ? createZeroMetric() : metric(target.unclassified);
+    const levelZero = existing.unclassified;
     const existingTotals = sumMetrics([...levels.map((rank) => rows[rank]), levelZero]);
-    const existingCaseShare = data.regional?.total?.[CASES] ? target.total[CASES] / data.regional.total[CASES] : 0;
-    const deltaIdrgVsIna = (Number(target.total?.[IDRG]) || 0) - (Number(target.total?.[INA]) || 0);
-    const deltaPercent = target.total?.[INA] ? deltaIdrgVsIna / target.total[INA] : 0;
+    const regionalProfileTotal = sumMetrics(existing.services.map((service) => metric(data.regional?.services?.[service]?.total)));
+    const existingCaseShare = regionalProfileTotal[CASES] ? totalCases / regionalProfileTotal[CASES] : 0;
+    const deltaIdrgVsIna = profileTotal[IDRG] - profileTotal[INA];
+    const deltaPercent = profileTotal[INA] ? deltaIdrgVsIna / profileTotal[INA] : 0;
     const activePeriodLabel = activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–14 Okt 2026";
     if (title) title.textContent = `Profil RS · Kasus Eksisting – ${target.name}`;
 
@@ -2897,8 +2913,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           </article>
           <section class="existing-report-kpis hospital-profile-kpis">
             <article class="existing-report-kpi kpi-cases"><span>Total Kasus</span><strong>${formatNumber(totalCases)}</strong><em>Jumlah kasus eklaim · ${formatPercent(existingCaseShare)} dari total regional</em></article>
-            <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG</span><strong>${formatMoney(target.total[INA])}</strong><em>${activePeriodLabel}</em></article>
-            <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG</span><strong>${formatMoney(target.total[IDRG])}</strong><em>CW Awal × NBR A × AF Utilisasi</em></article>
+            <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG</span><strong>${formatMoney(profileTotal[INA])}</strong><em>${activePeriodLabel}</em></article>
+            <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG</span><strong>${formatMoney(profileTotal[IDRG])}</strong><em>CW Awal × NBR A × AF Utilisasi</em></article>
             <article class="existing-report-kpi kpi-difference ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan</span><strong>${formatMoney(deltaIdrgVsIna)}</strong><em>iDRG − INA-CBG</em></article>
             <article class="existing-report-kpi kpi-percentage ${deltaIdrgVsIna < 0 ? "is-loss" : "is-gain"}"><span>Persentase</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
           </section>
@@ -2908,7 +2924,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <header class="hospital-panel-title"><span aria-hidden="true">▥</span><h3>Kasus Eksisting Menurut Tingkat</h3></header>
             <div class="hospital-table-subhead"><h4>Kasus dan pendapatan saat ini</h4><span><strong>${formatNumber(totalCases)}</strong> total kasus · <strong>${formatNumber(existingTotals[CASES])}</strong> terinci</span></div>
             <div class="hospital-rbkp-table-wrap"><table class="hospital-rbkp-table"><thead><tr><th>Tingkat Kasus</th><th>Kasus Eksisting</th><th>% Kasus</th><th>INA-CBG (Rp miliar)</th><th>iDRG (Rp miliar)</th></tr></thead><tbody>${comparisonRows}</tbody><tfoot><tr><th>TOTAL</th><th>${formatNumber(existingTotals[CASES])}</th><th>${totalCases ? (existingTotals[CASES] / totalCases * 100).toFixed(2).replace(".", ",") : "0,00"}%</th><th>${formatMoneyUnit(existingTotals[INA])}</th><th>${formatMoneyUnit(existingTotals[IDRG])}</th></tr></tfoot></table></div>
-            <div class="hospital-rbkp-reconciliation"><strong>${formatNumber(totalCases)} kasus eksisting · ${formatPercent(existingCaseShare)} dari total regional</strong><span>${state.excludeUnmapped ? "Kasus Level 0 dikecualikan mengikuti filter aktif." : "Rincian Level 0/Belum Mapping ditampilkan terpisah."} Pendapatan mengikuti tarif aktif pada dataset.</span></div>
+            <div class="hospital-rbkp-reconciliation"><strong>${formatNumber(totalCases)} kasus eksisting · ${formatPercent(existingCaseShare)} dari total regional</strong><span>${state.excludeUnmapped ? "Filter aktif: layanan Level 0 dan kasus belum terklasifikasi dikecualikan." : "Filter nonaktif: semua layanan dihitung; kasus belum terklasifikasi ditampilkan terpisah."} Pendapatan mengikuti tarif aktif pada dataset.</span></div>
           </article>
           <aside class="hospital-profile-competency">
             <header class="hospital-panel-title"><span aria-hidden="true">▱</span><h3>Komposisi Kompetensi RS</h3></header>
@@ -7979,10 +7995,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       container.id = "dynamicServiceSlides";
       const stack = document.querySelector(".slide-stack");
       if (stack) {
-        // Tabel simulasi per layanan harus dibaca lebih dahulu sebelum rekap total.
-        // Sisipkan tepat di depan slide rekap, bukan di ujung seluruh presentasi.
-        const recapSection = stack.querySelector('[data-slide="22"]');
-        stack.insertBefore(container, recapSection || null);
+        // Rincian simulasi per layanan tetap diletakkan setelah slide profil/kasus dasar.
+        // Rekap dampak RBKP berada langsung setelah Profil RS.
+        const simulationAnchor = stack.querySelector('[data-slide="20"]');
+        stack.insertBefore(container, simulationAnchor || null);
       } else {
         return;
       }
@@ -10638,14 +10654,11 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       if (slide) sourceSlides.push(slide);
     });
 
-    appendStaticSlides(["7", "7-rbkp", "6", "2"]);
+    appendStaticSlides(["7", "7-rbkp", "22", "6", "2"]);
 
     // Ambil seluruh tabel simulasi berdasarkan kelasnya
     sourceSlides.push(...allSlides.filter((slide) => slide.classList.contains("service-sim-slide")));
 
-    // Rekap rentang dan rekap skenario logis selalu berada setelah semua tabel layanan.
-    appendStaticSlides(["22"]);
-    
     const target = targetHospital();
 
     const pages = sourceSlides.map((sourceSlide, index) => {
