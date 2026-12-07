@@ -931,20 +931,22 @@
     const deltaPercent = regionalTotal[INA] ? delta / regionalTotal[INA] : 0;
     const displayCases = (value) => value ? formatNumber(value) : "—";
     const displayMoney = (value) => value ? formatMatrixMoney(value) : "—";
-    const regionalTableServices = [...new Set(data.services.filter((service) =>
+    const regionalServiceCandidates = [...new Set(data.services.filter((service) =>
       !isUnmappedService(service) && !/^FORENSIK$/i.test(String(service).trim())
     ))];
-    if (!regionalTableServices.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) {
-      regionalTableServices.push("FORENSIK DAN MEDIKOLEGAL");
+    if (!regionalServiceCandidates.some((service) => /FORENSIK DAN MEDIKOLEGAL/i.test(service))) {
+      regionalServiceCandidates.push("FORENSIK DAN MEDIKOLEGAL");
     }
     const unmappedServiceName = data.services.find(isUnmappedService);
-    if (unmappedServiceName) regionalTableServices.push(unmappedServiceName);
+    if (unmappedServiceName && !state.excludeUnmapped) regionalServiceCandidates.push(unmappedServiceName);
+    const regionalTableServices = [...new Set(regionalServiceCandidates)].filter((service) =>
+      !state.excludeUnmapped || (!isUnmappedService(service) && getCompetency(target, service) > 0)
+    );
     const regionalTableTotal = sumMetrics(regionalTableServices.map((service) => regionalService(service).total));
     const regionalTableSeverity = Object.fromEntries(severityRanks.map((rank) => [
       rank,
       sumMetrics(regionalTableServices.map((service) => severityMetric(regionalService(service), rank)))
     ]));
-    const unmappedServiceCases = regionalService("BELUM MAPPING").total[CASES] || 0;
     const unclassifiedCases = Math.max(0, regionalTotal[CASES] - regionalTableTotal[CASES]);
 
     document.getElementById("regionalCasesSlideTitle").textContent = `Kasus Regional Per Layanan`;
@@ -967,7 +969,10 @@
         </div>
       </div>
       <div style="margin: -4px 0 8px 12px; font-size: 11px; color: #64748b;">
-        Rincian menampilkan ${regionalTableServices.length} baris: 24 layanan termasuk Kedokteran Forensik & Medikolegal${unmappedServiceName ? " + Belum Mapping" : ""}. Kelompok “Belum Mapping” berisi ${formatNumber(unmappedServiceCases)} kasus; ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi tidak masuk rincian layanan, tetapi tetap dihitung dalam total regional.
+        ${state.excludeUnmapped
+          ? `Filter Level 0 aktif: baris “Belum Mapping” dan layanan dengan kompetensi 0 pada RS target disembunyikan. ${regionalTableServices.length} layanan tampil; ${formatNumber(unclassifiedCases)} kasus di luar rincian layanan.`
+          : `Rincian menampilkan ${regionalTableServices.length} baris layanan, termasuk Kedokteran Forensik & Medikolegal${unmappedServiceName ? " dan Belum Mapping" : ""}. ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi tidak masuk rincian layanan.`}
+        Scorecard regional merangkum total wilayah setelah filter Level 0 diterapkan.
       </div>
       <div class="existing-matrix-wrap">
         <table class="existing-matrix-table comparison-matrix-table" aria-label="Kasus Regional per layanan dan tingkat keparahan">
