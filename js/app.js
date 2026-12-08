@@ -2893,10 +2893,13 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const competencyCards = [1, 2, 3, 4].map((rank) => {
       return `<article class="hospital-competency-card level-${rank}"><span>${levelNamesLocal[rank]}</span><strong>${serviceCounts[rank]}</strong><small>layanan</small></article>`;
     }).join("");
-    const comparisonRows = [...levels.map((rank) => [levelNamesLocal[rank], rows[rank]]), ["Level 0 / Belum Mapping", levelZero]].map(([label, row], index) => {
+    const comparisonRowsData = levels.map((rank) => [levelNamesLocal[rank], rows[rank]]);
+    // Omit the row entirely when Level 0 is excluded. A display:none style on a
+    // table row can be lost by the DOM-to-PPTX renderer, leaving an empty/zero row.
+    if (!state.excludeUnmapped) comparisonRowsData.push(["Level 0 / Belum Mapping", levelZero]);
+    const comparisonRows = comparisonRowsData.map(([label, row]) => {
       const caseShare = totalCases ? (row[CASES] / totalCases) * 100 : 0;
-      const rowStyle = index === 4 && state.excludeUnmapped ? " style=\"display:none\"" : "";
-      return `<tr${rowStyle}><td style="font-weight:800;">${label}</td><td class="num">${formatNumber(row[CASES])}</td><td class="num" style="font-weight:750;">${caseShare.toFixed(2).replace(".", ",")}%</td><td class="num">${formatMoneyUnit(row[INA])}</td><td class="num" style="font-weight:750;">${formatMoneyUnit(row[IDRG])}</td></tr>`;
+      return `<tr><td style="font-weight:800;">${label}</td><td class="num">${formatNumber(row[CASES])}</td><td class="num" style="font-weight:750;">${caseShare.toFixed(2).replace(".", ",")}%</td><td class="num">${formatMoneyUnit(row[INA])}</td><td class="num" style="font-weight:750;">${formatMoneyUnit(row[IDRG])}</td></tr>`;
     }).join("");
 
     container.innerHTML = `
@@ -7972,19 +7975,20 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       projectedIdrg: results[0].projectedIdrg
     });
 
-    return `<div class="service-result-table"><button type="button" data-html2canvas-ignore="true" onclick="copyFullTable(this)" style="margin-bottom:6px;padding:5px 10px;border:1px solid #0f766e;background:white;color:#0f766e;border-radius:4px;cursor:pointer;font-size:12px;">Salin tabel \u2014 Century Gothic 8 pt</button><table style="width:100%;border-collapse:collapse;border:1px solid #1e293b;text-align:center;font-size:10px;">
+    const showCapacityColumns = results[0].capacityPct !== null;
+    return `<div class="service-result-table${showCapacityColumns ? "" : " is-unlimited-capacity"}"><button type="button" data-html2canvas-ignore="true" onclick="copyFullTable(this)" style="margin-bottom:6px;padding:5px 10px;border:1px solid #0f766e;background:white;color:#0f766e;border-radius:4px;cursor:pointer;font-size:12px;">Salin tabel \u2014 Century Gothic 8 pt</button><table style="width:100%;${showCapacityColumns ? "" : "min-width:100%;table-layout:fixed;"}border-collapse:collapse;border:1px solid #1e293b;text-align:center;font-size:10px;">
         <thead><tr>
           <th rowspan="2" style="border:1px solid #fff;padding:5px;background:#334155;color:#fff;">Eksisting Kasus &amp; Pendapatan<br>(Rp M)</th>
           <th colspan="3" style="border:1px solid #fff;padding:5px;background:#46ae7e;color:#fff;">Permintaan Tambahan ${competencyLevelLabel} (sebelum batas)</th>
           <th colspan="3" style="border:1px solid #fff;padding:5px;background:#cc0000;color:#fff;">Pengurangan Kasus ${lossLevelLabel}</th>
-          <th colspan="5" style="border:1px solid #fff;padding:5px;background:#0f766e;color:#fff;">Daya Tampung &amp; Penempatan Kasus</th>
+          ${showCapacityColumns ? '<th colspan="5" style="border:1px solid #fff;padding:5px;background:#0f766e;color:#fff;">Daya Tampung &amp; Penempatan Kasus</th>' : ""}
           <th rowspan="2" style="border:1px solid #fff;padding:5px;background:#16aa98;color:#fff;">Total Kasus Pasca iDRG &amp; RBKP</th>
           <th rowspan="2" style="border:1px solid #fff;padding:5px;background:#16aa98;color:#fff;">Total Pendapatan Pasca iDRG &amp; RBKP (Rp M)</th>
           <th colspan="4" style="border:1px solid #fff;padding:5px;background:#46ae7e;color:#fff;">Net +/- Pasca iDRG &amp; RBKP (vs INACBG)</th>
         </tr><tr>
           <th style="background:#46ae7e;color:#fff;padding:4px;">Persentase</th><th style="background:#46ae7e;color:#fff;padding:4px;">Kasus Diminta</th><th style="background:#46ae7e;color:#fff;padding:4px;">iDRG Potensi (Rp M)</th>
           <th style="background:#cc0000;color:#fff;padding:4px;">Persentase</th><th style="background:#cc0000;color:#fff;padding:4px;">Jumlah Kasus</th><th style="background:#cc0000;color:#fff;padding:4px;">Pengurangan iDRG (Rp M)</th>
-          <th style="background:#0f766e;color:#fff;padding:4px;">Batas Maks. Kasus</th><th style="background:#0f766e;color:#fff;padding:4px;">Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">iDRG Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">Tidak Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">iDRG Tidak Tertampung</th>
+          ${showCapacityColumns ? '<th style="background:#0f766e;color:#fff;padding:4px;">Batas Maks. Kasus</th><th style="background:#0f766e;color:#fff;padding:4px;">Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">iDRG Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">Tidak Tertampung</th><th style="background:#0f766e;color:#fff;padding:4px;">iDRG Tidak Tertampung</th>' : ""}
           <th style="background:#46ae7e;color:#fff;padding:4px;">+/- Kasus</th><th style="background:#46ae7e;color:#fff;padding:4px;">% thd total kasus</th><th style="background:#46ae7e;color:#fff;padding:4px;">+/- Pendapatan (Rp M)</th><th style="background:#46ae7e;color:#fff;padding:4px;">% +/- Pendapatan</th>
         </tr></thead><tbody>${[results[0]].map((result) => {
           const deltaCases = result.projectedCases - baselineCases;
@@ -7996,7 +8000,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <td style="${cell}background:#f8fafc;min-width:175px;text-align:left;font-size:10px;line-height:1.45;"><div style="font-size:12px;font-weight:900;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:3px;">Total Kasus: ${formatNumber(baselineCases)}</div>${levelData.map((item) => `<div style="font-weight:${rules.tambah.includes(item.level) ? '900' : '400'};color:${rules.tambah.includes(item.level) ? '#0f172a' : '#64748b'};">${shortLevelNames[item.level]}: ${formatNumber(item.targetCases)} (${formatTableMoney(item.targetIdrg)})</div>`).join('')}<div style="font-weight:800;color:#16aa98;border-top:1px solid #e2e8f0;margin-top:3px;padding-top:3px;text-align:center;">iDRG: ${formatTableMoney(baselineIdrg)}</div></td>
             <td data-col="srv-tb-pct" style="${cell}min-width:92px;color:#15803d;font-weight:700;">${pctInputs(result.scenarioIndex, "tambah")}</td><td data-col="srv-tb-kasus" style="${cell}font-weight:800;">${formatNumber(Math.round(result.requestedAddCases))}</td><td data-col="srv-tb-rp" style="${cell}font-weight:800;color:#46ae7e;">▲ ${formatTableMoney(result.requestedAddIdrg)}</td>
             <td data-col="srv-kr-pct" style="${cell}min-width:92px;color:#be123c;font-weight:700;">${pctInputs(0, "kurang")}</td><td data-col="srv-kr-kasus" style="${cell}font-weight:800;">${formatNumber(Math.round(result.lossCases))}</td><td data-col="srv-kr-rp" style="${cell}font-weight:800;color:#cc0000;">▼ ${formatTableMoney(result.lossIdrg)}</td>
-            <td style="${cell}font-weight:800;background:#f0fdfa;">${result.maxPostCases === null ? "Tanpa batas" : formatNumber(Math.round(result.maxPostCases))}</td><td style="${cell}font-weight:900;color:#0f766e;background:#f0fdfa;">${formatNumber(Math.round(result.addCases))}</td><td style="${cell}font-weight:800;color:#0f766e;background:#f0fdfa;">${formatTableMoney(result.addIdrg)}</td><td style="${cell}font-weight:800;color:${result.unabsorbedCases>0?"#b91c1c":"#64748b"};background:#fff7ed;">${formatNumber(Math.round(result.unabsorbedCases))}</td><td style="${cell}font-weight:800;color:${result.unabsorbedIdrg>0?"#b91c1c":"#64748b"};background:#fff7ed;">${formatTableMoney(result.unabsorbedIdrg)}</td>
+            ${showCapacityColumns ? `<td style="${cell}font-weight:800;background:#f0fdfa;">${result.maxPostCases === null ? "Tanpa batas" : formatNumber(Math.round(result.maxPostCases))}</td><td style="${cell}font-weight:900;color:#0f766e;background:#f0fdfa;">${formatNumber(Math.round(result.addCases))}</td><td style="${cell}font-weight:800;color:#0f766e;background:#f0fdfa;">${formatTableMoney(result.addIdrg)}</td><td style="${cell}font-weight:800;color:${result.unabsorbedCases>0?"#b91c1c":"#64748b"};background:#fff7ed;">${formatNumber(Math.round(result.unabsorbedCases))}</td><td style="${cell}font-weight:800;color:${result.unabsorbedIdrg>0?"#b91c1c":"#64748b"};background:#fff7ed;">${formatTableMoney(result.unabsorbedIdrg)}</td>` : ""}
             <td style="${cell}font-weight:900;background:#eff6ff;">${formatNumber(Math.round(result.projectedCases))}</td><td style="${cell}font-weight:900;background:#f0fdf4;">${formatTableMoney(result.projectedIdrg)}</td>
             <td data-col="srv-nt-kasus" style="${cell}font-weight:800;color:${deltaCases >= 0 ? '#46ae7e' : '#cc0000'};"><span style="font-family: monospace; font-size: 11px;">${deltaCases >= 0 ? "▲ " : "▼ "}</span>${formatNumber(Math.abs(Math.round(deltaCases)))}</td>
             <td data-col="srv-nt-kasuspct" style="${cell}font-weight:800;color:${deltaCases >= 0 ? '#46ae7e' : '#cc0000'};"><span style="font-family: monospace; font-size: 11px;">${deltaCases >= 0 ? "▲ " : "▼ "}</span>${decimalFormatter.format(Math.abs(deltaCasesPct))}%</td>
@@ -8335,6 +8339,13 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       const regionalMetrics = [1, 2, 3, 4].map(level => severityMetric(data.regional.services[service], level));
       const revenueDelta = targetExistingService[IDRG] - targetExistingService[INA];
       const signed = (value, formatted) => `<span class="${value < 0 ? 'service-negative' : 'service-positive'}">${value < 0 ? '▼' : value > 0 ? '▲' : ''} ${formatted}</span>`;
+      const isUnlimitedCapacity = state.marketCapacityPct === null;
+      const capacityOptions = [[0.15, "+15%"], [0.175, "+17,5%"], [0.20, "+20%"]]
+        .map(([value, label]) => `<option value="${value}" ${Number(state.marketCapacityPct) === value ? "selected" : ""}>${label}</option>`)
+        .join("");
+      const capacityBanner = isUnlimitedCapacity
+        ? `<div data-export-ui="true" style="display:flex;justify-content:flex-end;margin:0 0 7px;"><label aria-label="Atur batas kapasitas"><select class="market-capacity-select" aria-label="Atur batas kapasitas" style="padding:4px 7px;border:1px solid #99d7ca;border-radius:5px;background:#fff;color:#0f766e;font-weight:700;"><option value="none" selected>Atur batas kapasitas</option>${capacityOptions}</select></label></div>`
+        : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 7px;padding:7px 10px;border:1px solid #bae6d8;border-radius:7px;background:#f0fdfa;font-size:11px;color:#334155;"><span><b style="color:#0f766e;">Daya tampung per layanan:</b> kasus pasca simulasi dibatasi sebesar kasus eksisting × (1 + kapasitas); sisanya dicatat tidak tertampung.</span><label style="display:flex;align-items:center;gap:6px;font-weight:800;color:#0f766e;">Maksimum <select class="market-capacity-select" style="padding:4px 7px;border:1px solid #99d7ca;border-radius:5px;background:#fff;color:#0f172a;font-weight:700;">${capacityOptions}<option value="none">Tanpa batas</option></select></label></div>`;
       html += `
         <section class="slide service-sim-slide service-reference" data-slide="service-${idx + 1}" aria-labelledby="dynamicSlide${idx}Title">
             <header class="service-report-header">
@@ -8397,7 +8408,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               </table>`;
             })()}
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 7px;padding:7px 10px;border:1px solid #bae6d8;border-radius:7px;background:#f0fdfa;font-size:11px;color:#334155;"><span><b style="color:#0f766e;">Daya tampung per layanan:</b> awalnya tanpa batas; jika diperlukan, pilih batas kasus pasca simulasi terhadap kasus eksisting.</span><label style="display:flex;align-items:center;gap:6px;font-weight:800;color:#0f766e;">Maksimum <select class="market-capacity-select" style="padding:4px 7px;border:1px solid #99d7ca;border-radius:5px;background:#fff;color:#0f172a;font-weight:700;">${[[0.15,"+15%"],[0.175,"+17,5%"],[0.20,"+20%"],["none","Tanpa batas"]].map(([v,label])=>`<option value="${v}" ${(state.marketCapacityPct===null?"none":String(state.marketCapacityPct??0.20))===String(v)?"selected":""}>${label}</option>`).join("")}</select></label></div>
+            ${capacityBanner}
             <div style="width:100%;min-width:0;">${serviceTable}</div>
 
             <div style="display:flex;align-items:stretch;gap:0;margin-top:10px;background:#fff;border:1px solid #cbd5e1;border-radius:0;min-height:80px;width:100%;box-sizing:border-box;">
@@ -9861,7 +9872,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
 
   function autoFitSlideTitles(root = document) {
-    const titles = root.querySelectorAll(".slide-heading h1");
+    const titles = root.querySelectorAll(".slide-heading h1, .existing-report-title h1, .service-report-header h1");
     titles.forEach((h1) => {
       h1.style.whiteSpace = "nowrap";
       h1.style.overflow = "hidden";
@@ -9871,7 +9882,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       if (!parent) return;
       
       h1.style.fontSize = "";
-      const availWidth = (parent.clientWidth || 1000) - 20;
+      const availWidth = (h1.clientWidth || parent.clientWidth || 1000) - 4;
       let currentFontSize = parseFloat(window.getComputedStyle(h1).fontSize) || 34;
       
       if (currentFontSize > 36) {
@@ -10655,6 +10666,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       .pptx-export-page .pptx-export-footer,
       .pptx-export-page .source-note { padding-right: 300px !important; }
       .pptx-export-page .kpi-value, .pptx-export-page .summary-big strong { line-height: 1.2 !important; }
+      .pptx-export-page .hospital-competency-cards { gap: 5px !important; padding-left: 8px !important; padding-right: 8px !important; }
+      .pptx-export-page .hospital-competency-card { padding-left: 2px !important; padding-right: 2px !important; }
+      .pptx-export-page .hospital-competency-card strong { white-space: nowrap !important; font-size: 32px !important; letter-spacing: -.04em !important; }
       /* PowerPoint uses slightly wider font metrics than Chromium. Keep native
          objects editable while reserving enough width to prevent reflow. */
       .pptx-export-page h1, .pptx-export-page h2,
