@@ -18,7 +18,7 @@
   const state = {
     mode: localStorage.getItem("pilot_mode") || "exec",
     scenario: "baseline",
-    capPct: 0.20,
+    capPct: null,
     view: "exec-cover",
     service: {},
     simHospital: {},

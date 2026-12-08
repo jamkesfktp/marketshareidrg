@@ -267,7 +267,7 @@
     targetShare: 50,
     scenarios: [100, 75, 50, 25, 15, 0].map(val => ({ tambah: val, kurang: val })),
     serviceScenarios: {},
-    marketCapacityPct: 0.20,
+    marketCapacityPct: null,
     globalRates: {
       capture: { 1: 0, 2: 0, 3: 20, 4: 20 },
       retention: { 1: 50, 2: 50, 3: 100, 4: 100 },
@@ -8397,7 +8397,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               </table>`;
             })()}
 
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 7px;padding:7px 10px;border:1px solid #bae6d8;border-radius:7px;background:#f0fdfa;font-size:11px;color:#334155;"><span><b style="color:#0f766e;">Daya tampung per layanan:</b> kasus pasca simulasi dibatasi sebesar kasus eksisting × (1 + kapasitas); sisanya dicatat tidak tertampung.</span><label style="display:flex;align-items:center;gap:6px;font-weight:800;color:#0f766e;">Maksimum <select class="market-capacity-select" style="padding:4px 7px;border:1px solid #99d7ca;border-radius:5px;background:#fff;color:#0f172a;font-weight:700;">${[[0.15,"+15%"],[0.175,"+17,5%"],[0.20,"+20%"],["none","Tanpa batas"]].map(([v,label])=>`<option value="${v}" ${(state.marketCapacityPct===null?"none":String(state.marketCapacityPct??0.20))===String(v)?"selected":""}>${label}</option>`).join("")}</select></label></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 7px;padding:7px 10px;border:1px solid #bae6d8;border-radius:7px;background:#f0fdfa;font-size:11px;color:#334155;"><span><b style="color:#0f766e;">Daya tampung per layanan:</b> awalnya tanpa batas; jika diperlukan, pilih batas kasus pasca simulasi terhadap kasus eksisting.</span><label style="display:flex;align-items:center;gap:6px;font-weight:800;color:#0f766e;">Maksimum <select class="market-capacity-select" style="padding:4px 7px;border:1px solid #99d7ca;border-radius:5px;background:#fff;color:#0f172a;font-weight:700;">${[[0.15,"+15%"],[0.175,"+17,5%"],[0.20,"+20%"],["none","Tanpa batas"]].map(([v,label])=>`<option value="${v}" ${(state.marketCapacityPct===null?"none":String(state.marketCapacityPct??0.20))===String(v)?"selected":""}>${label}</option>`).join("")}</select></label></div>
             <div style="width:100%;min-width:0;">${serviceTable}</div>
 
             <div style="display:flex;align-items:stretch;gap:0;margin-top:10px;background:#fff;border:1px solid #cbd5e1;border-radius:0;min-height:80px;width:100%;box-sizing:border-box;">
@@ -9896,8 +9896,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     });
     document.getElementById("slideCounter").textContent = `${state.activeSlide + 1} / ${slides.length}`;
     document.querySelectorAll(".slide-dot").forEach((dot, dotIndex) => dot.classList.toggle("is-active", dotIndex === state.activeSlide));
-    autoFitSlideTitles();
     const currentSlide = slides[state.activeSlide];
+    autoFitSlideTitles(currentSlide || document);
     if (currentSlide && currentSlide.classList.contains("map-detail-slide") && mapInstance) {
       setTimeout(() => mapInstance.invalidateSize(), 50);
     }
