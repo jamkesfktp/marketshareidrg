@@ -508,7 +508,7 @@
           <option value="okt_oct" selected>Data 15 Okt 2025 - 14 Okt 2026 (Grouper 2026)</option>
           <option value="jan_des">Data Tahun 2025 (Jan - Des / 12 Bulan)</option>
         </select>
-        <div id="datasetPeriodDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">Kasus: spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv · Kompetensi RS: November 2026</div>
+        <div id="datasetPeriodDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">Kasus: spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv · Kompetensi RS: Desember 2026</div>
       </div>
 
       <!-- Filter Skenario Tarif iDRG -->
@@ -528,7 +528,7 @@
             <label style="display:block;margin-top:4px;font-size:10px;color:#334155;">Rawat Jalan <input data-nbr-scenario="A" data-nbr-service="RJ" type="number" min="0" step="1" readonly aria-readonly="true" style="width:100%;box-sizing:border-box;margin-top:2px;padding:4px;border:1px solid #cbd5e1;border-radius:5px;background:#f1f5f9;color:#334155;"></label>
           </div>
         </div>
-        <div style="font-size:9.5px;color:#64748b;margin-top:5px;line-height:1.35;">CW Awal, tarif, dan AF Utilisasi memakai master 1.481 DRG. Kompetensi RS memakai data November 2026; RS/layanan yang belum termapping menjadi Dasar.</div>
+        <div style="font-size:9.5px;color:#64748b;margin-top:5px;line-height:1.35;">CW Awal, tarif, dan AF Utilisasi memakai master 1.481 DRG. Kompetensi RS memakai data Desember 2026; RS/layanan yang belum termapping menjadi Dasar.</div>
       </div>
 
       <!-- Pengaturan Skenario Simulasi Global -->
@@ -608,11 +608,11 @@
         <label style="font-size: 13px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: #1e293b; font-weight: 700; margin-top: 4px;">
           <input type="checkbox" id="excludeUnmappedToggle" style="cursor: pointer; width: 16px; height: 16px; margin: 0;"> Kecualikan Level 0
         </label>
-        <div style="font-size: 11px; color: #64748b; margin-top: -4px; line-height: 1.4;">Mengecualikan perhitungan untuk kasus yang layanannya Belum Ada Mapping (Level 0).</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: -4px; line-height: 1.4;">Mengecualikan layanan dengan kompetensi RS target Level 0, kategori “Belum Mapping”, dan kasus tanpa klasifikasi tingkat.</div>
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261207-nov-competency-master"></script>
+  <script src="js/data-loader.js?v=20261208-des-competency-dasar-fallback"></script>
   <script>
   (function initAuth() {
     const overlay = document.getElementById('loginOverlay');

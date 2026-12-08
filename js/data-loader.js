@@ -10,7 +10,7 @@
     "js/chart.umd.min.js?v=202608220900",
     "js/dom-to-pptx.bundle.js?v=20261130-theme-font",
     "js/pptxgen.bundle.js",
-    "js/scenarios-core.js?v=202611020001",
+    "js/scenarios-core.js?v=20261208-des-competency",
     "js/competency-upgrade.js?v=20260910",
     "js/competency-upgrade-excel.js?v=20260910",
     "js/export-gslides.js?v=20261130-century-gothic",
@@ -21,7 +21,7 @@
     "js/idrg-tariff-master.js?v=20261207-nov-master-tariff",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261207-rbkp-after-profile"
+    "js/app.js?v=20261208-des-competency"
   ];
 
   function appendScript(src) {
@@ -42,9 +42,30 @@
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
     const datasets = JSON.parse(await new Response(stream).text());
     if (!datasets.okt_oct || !datasets.jan_des) throw new Error("Dataset periode uji coba dan 2025 tidak lengkap.");
-    const competencyResponse = await fetch("data/competencies-2026-11-02.json?v=20261207-nov-competency-master", { cache: "no-cache" });
-    if (!competencyResponse.ok) throw new Error("Master kompetensi RS November 2026 gagal dimuat.");
-    window.marketSimulatorCompetencyMaster = await competencyResponse.json();
+    const competencyResponse = await fetch("data/competencies-2026-12-01.json?v=20261208-des-competency-master", { cache: "no-cache" });
+    if (!competencyResponse.ok) throw new Error("Master kompetensi RS Desember 2026 gagal dimuat.");
+    const competencyMaster = await competencyResponse.json();
+    const masterHospitals = competencyMaster?.hospitals || {};
+    [datasets.okt_oct, datasets.jan_des].forEach((ds) => {
+      (ds.hospitals || []).forEach((h) => {
+        const ms = masterHospitals[String(h.code || "")];
+        if (!h.services) return;
+        const msNorm = new Map(Object.entries(ms || {}).map(([k, v]) => [k.toLocaleUpperCase("id-ID").replace(/[^A-Z0-9]/g, ""), v]));
+        Object.entries(h.services).forEach(([svcName, svcObj]) => {
+          if (!svcObj) return;
+          const up = String(svcName).trim().toLocaleUpperCase("id-ID");
+          let val = ms?.[up] !== undefined ? ms[up] : msNorm.get(up.replace(/[^A-Z0-9]/g, ""));
+          if (val === undefined && /FORENS|MEDIKO/i.test(up)) {
+            const fk = Object.keys(ms).find((k) => /FORENSIK|MEDIKOLEGAL/i.test(k));
+            if (fk) val = ms[fk];
+          }
+          // No competency in the December master: use the agreed Dasar fallback,
+          // never retain a stale competency embedded in the claims extract.
+          svcObj.competency = Number.isInteger(val) && val >= 0 && val <= 4 ? val : 1;
+        });
+      });
+    });
+    window.marketSimulatorCompetencyMaster = competencyMaster;
     window.marketSimulatorDatasets = datasets;
     window.marketSimulatorData = datasets.okt_oct;
     for (const src of scriptFiles) await appendScript(src);

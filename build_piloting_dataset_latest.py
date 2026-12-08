@@ -14,7 +14,7 @@ SOURCE = os.environ.get(
     r"C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv",
 )
 OUTPUT = os.path.join(ROOT, "js", "piloting-data.js")
-COMPETENCY_PATH = os.path.join(ROOT, "data", "competencies-2026-11-02.json")
+COMPETENCY_PATH = os.path.join(ROOT, "data", "competencies-2026-12-01.json")
 TARIFF_MASTER_PATH = os.path.join(ROOT, "data", "idrg-tarif-master.json")
 TARIFF_WEIGHTS_PATH = os.path.join(ROOT, "data", "spending-tariffs.tsv")
 IDRG_MAP_PATH = os.path.join(ROOT, "js", "idrg-map-data.js")

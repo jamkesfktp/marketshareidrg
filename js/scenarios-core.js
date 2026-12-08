@@ -5,7 +5,9 @@
   window.computeServiceScenarios = function(service, target, data, state, CASES, INA, IDRG, severityMetricFn, getLevelRulesFn, mode, getCompetencyFn) {
     const targetSvcRef = target?.services?.[service] || null;
     const regionalSvc = data?.regional?.services?.[service] || null;
-    const targetCompetency = targetSvcRef ? (targetSvcRef.competency || 0) : 0;
+    const targetCompetency = typeof getCompetencyFn === "function"
+      ? getCompetencyFn(target, service)
+      : (targetSvcRef ? (targetSvcRef.competency || 0) : 0);
     const scenarios = state.serviceScenarios && state.serviceScenarios[service];
   
     // get target level rules
