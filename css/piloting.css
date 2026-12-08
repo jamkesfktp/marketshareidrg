@@ -183,7 +183,7 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 .export-stage .ps-head h1 span { color: #00a99d; }
 .export-stage .ps-badge { position: absolute; top: 20px; right: 130px; width: auto; color: #087f84; background: transparent; border-radius: 0; font-size: 13px; line-height: 1.32; padding: 2px 4px; white-space: nowrap; text-align: right; }
 .export-stage .ps-badge .ps-badge-meta { display: block; margin-top: 2px; color: #0369a1; font-size: 12px; font-weight: 800; }
-.export-stage .ps-body { padding: 4px 64px 96px; gap: 9px; }
+.export-stage .ps-body { padding: 4px 64px 96px; gap: 9px; transform-origin: top left; }
 .export-stage .ps-foot, .export-stage .ps-note { display: none !important; }
 .export-stage .no-pptx-col { display: none !important; }
 .export-stage .map-box { min-height: 0; }

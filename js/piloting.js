@@ -1709,6 +1709,30 @@
     setTimeout(() => { URL.revokeObjectURL(url); t.remove(); }, 5 * 60 * 1000);
   }
 
+  function fitPptxPagesToFrame(stageEl) {
+    stageEl.querySelectorAll(".pptx-content-slide .ps-head h1").forEach((heading) => {
+      heading.style.whiteSpace = "nowrap";
+      heading.style.overflow = "hidden";
+      heading.style.textOverflow = "ellipsis";
+      let fontSize = parseFloat(getComputedStyle(heading).fontSize) || 25;
+      while (heading.scrollWidth > heading.clientWidth && fontSize > 16) {
+        fontSize -= 1;
+        heading.style.fontSize = `${fontSize}px`;
+      }
+    });
+    stageEl.querySelectorAll(".pptx-content-slide").forEach((page) => {
+      const body = page.querySelector(".ps-body");
+      if (!body) return;
+      const availableWidth = body.clientWidth;
+      const availableHeight = body.clientHeight;
+      const contentWidth = Math.max(availableWidth, body.scrollWidth);
+      const contentHeight = Math.max(availableHeight, body.scrollHeight);
+      if (!availableWidth || !availableHeight) return;
+      const scale = Math.min(1, availableWidth / contentWidth, availableHeight / contentHeight);
+      if (scale < 0.995) body.style.transform = `scale(${scale})`;
+    });
+  }
+
   function inlinePptxTableHeaderStyles(root) {
     root.querySelectorAll("table th").forEach((cell) => {
       const computed = getComputedStyle(cell);
@@ -1837,6 +1861,8 @@
       if (document.fonts?.ready) await document.fonts.ready;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 30));
+      fitPptxPagesToFrame(stageEl);
+      await new Promise((r) => requestAnimationFrame(r));
       const date = new Date().toISOString().slice(0, 10);
       const name = opts.fileName || (ids.length === 1 ? `piloting-idrg-${ids[0]}-${date}.pptx` : `piloting-idrg-4-lokus-24-layanan-${date}.pptx`);
       const pptxBlob = await window.domToPptx.exportToPptx(pages, {
