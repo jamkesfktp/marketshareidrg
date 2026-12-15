@@ -10,7 +10,7 @@ const INPUTS = {
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
 const ONLY_PERIOD = process.env.ONLY_PERIOD || '';
 const TARIFF_MASTER_PATH = path.join(__dirname, 'data', 'idrg-tarif-master.json');
-const COMPETENCY_PATH = path.join(__dirname, 'data', 'competencies-2026-11-02.json');
+const COMPETENCY_PATH = path.join(__dirname, 'data', 'competencies-2026-12-01.json');
 const TARIFF_MASTER = JSON.parse(fs.readFileSync(TARIFF_MASTER_PATH, 'utf8'));
 const MASTER_ROWS = Object.values(TARIFF_MASTER.byCode || {});
 const nbrFromMaster = ptd => {
@@ -273,6 +273,7 @@ async function processCsv(period, file, tariffMap, idrgService, competencyData) 
       let segment = byService.get(scatterKey);
       if (!segment) {
         segment = [drg, description, ownership, hospitalClass, rawatClass, region, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        segment[18] = 0;
         byService.set(scatterKey, segment);
       }
       segment[6] += cases;
@@ -303,7 +304,7 @@ async function processCsv(period, file, tariffMap, idrgService, competencyData) 
     }
     const competencyValue = competencyData.hospitals[code]?.[svc];
     const hasCompetency = competencyValue !== undefined && competencyValue !== null && competencyValue !== '';
-    const competency = hasCompetency ? parseLevel(competencyValue) : 1;
+    const competency = hasCompetency ? parseLevel(competencyValue) : 0;
     if (!hasCompetency) { competencyFallbackRows++; competencyFallbackCases += cases; }
     const severity = parseLevel(get('klaim_kompetensi'));
     const serviceEntity = ensureService(h, svc, competency);
@@ -328,7 +329,7 @@ async function processCsv(period, file, tariffMap, idrgService, competencyData) 
   dataset.meta.afFallbackCases = afFallbackCases;
   dataset.meta.competencySource = competencyData.source;
   dataset.meta.competencyAsOf = competencyData.asOf;
-  dataset.meta.competencyFallback = 'Dasar';
+  dataset.meta.competencyFallback = 'Tidak Kompeten';
   dataset.meta.competencyFallbackRows = competencyFallbackRows;
   dataset.meta.competencyFallbackCases = competencyFallbackCases;
   dataset.scatterServices = Object.fromEntries([...scatterServices].map(([service, groups]) => [service, [...groups.values()]]));

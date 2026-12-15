@@ -36,7 +36,7 @@
 
   try {
     if (!window.DecompressionStream) throw new Error("Browser ini belum mendukung pembacaan data terkompresi. Gunakan browser terbaru.");
-    const response = await fetch("js/data.json.gz?v=20261211-jan-des-replaced", { cache: "no-cache" });
+    const response = await fetch("js/data.json.gz?v=20261215-okt-okt-agregat-parts", { cache: "no-cache" });
     if (!response.ok) throw new Error(`Data aplikasi gagal diunduh (HTTP ${response.status}).`);
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -56,7 +56,7 @@
           const up = String(svcName).trim().toLocaleUpperCase("id-ID");
           let val = ms?.[up] !== undefined ? ms[up] : msNorm.get(up.replace(/[^A-Z0-9]/g, ""));
           if (val === undefined && /FORENS|MEDIKO/i.test(up)) {
-            const fk = Object.keys(ms).find((k) => /FORENSIK|MEDIKOLEGAL/i.test(k));
+            const fk = Object.keys(ms || {}).find((k) => /FORENSIK|MEDIKOLEGAL/i.test(k));
             if (fk) val = ms[fk];
           }
           // Missing/zero competency must never be silently promoted to Dasar.
