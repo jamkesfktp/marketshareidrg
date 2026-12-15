@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulator Market Share Regional Rumah Sakit</title>
-  <link rel="stylesheet" href="css/style.css?v=20261207-case-first-rbkp-v3">
+  <link rel="stylesheet" href="css/style.css?v=20261211-rbkp-flow-structure">
 </head>
 <body class="simulator-app app-booting">
   <div id="appBootScreen" class="app-boot-screen" role="status" aria-live="polite" aria-label="Menyiapkan aplikasi">
@@ -508,7 +508,7 @@
           <option value="okt_oct" selected>Data 15 Okt 2025 - 14 Okt 2026 (Grouper 2026)</option>
           <option value="jan_des">Data Tahun 2025 (Jan - Des / 12 Bulan)</option>
         </select>
-        <div id="datasetPeriodDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">Kasus: spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv · Kompetensi RS: Desember 2026</div>
+        <div id="datasetPeriodDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">Kasus: okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv · Kompetensi RS: Desember 2026</div>
       </div>
 
       <!-- Filter Skenario Tarif iDRG -->
@@ -517,8 +517,8 @@
           <span>💳</span> Skenario Tarif iDRG
         </span>
         <div style="padding:8px 10px;border:1.5px solid #0d9488;border-radius:8px;background:#fff;font-size:12px;font-weight:800;color:#0f766e;">
-          <span style="display:block;font-size:9px;letter-spacing:.04em;color:#64748b;margin-bottom:3px;">RUMUS TARIF AKTIF</span>
-          <span id="activeTariffFormula">CW Awal (data terbaru) × NBR A × AF Utilisasi</span>
+          <span style="display:block;font-size:9px;letter-spacing:.04em;color:#64748b;margin-bottom:3px;">SUMBER SPENDING iDRG</span>
+          <span id="activeTariffFormula">Mirroring iDRG (kolom spending dataset)</span>
         </div>
         <div id="tariffScenarioDesc" style="font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.35;">NBR A dan AF Utilisasi mengikuti lampiran. Jika DRG tidak ditemukan, AF = 1,00.</div>
         <div style="display:grid;grid-template-columns:1fr;gap:7px;margin-top:8px;">
@@ -612,7 +612,7 @@
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261208-no-capacity-columns"></script>
+  <script src="js/data-loader.js?v=20261215-pptx-presentation-copy"></script>
   <script>
   (function initAuth() {
     const overlay = document.getElementById('loginOverlay');

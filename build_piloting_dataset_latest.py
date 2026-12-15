@@ -11,7 +11,7 @@ from build_piloting_dataset import ALLOWED_RS, LOCI, FORENSIK_MDC_TO_ICD
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.environ.get(
     "PILOTING_CSV",
-    r"C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\spending_okt_okt_grouper2026_kompetensi_v0_gabungan.csv",
+    r"C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv",
 )
 OUTPUT = os.path.join(ROOT, "js", "piloting-data.js")
 COMPETENCY_PATH = os.path.join(ROOT, "data", "competencies-2026-12-01.json")
@@ -47,6 +47,11 @@ LABELS = {
     "URO NEFRO": "Uronefro/Ginjal",
 }
 ALIASES = {
+    "NEOPLASMA DAN MYELOPROLIFERATIVE": "NEOPLASMA",
+    "PARU DAN PERNAPASAN": "PARU DAN PERNAFASAN",
+    "REHABILITASI MEDIK": "REHABILITASI",
+    "SARAF": "SARAF/ NEUROSCIENCE",
+    "URONEFRO": "URO NEFRO",
     "JANTUNG & PEMBULUH DARAH": "JANTUNG DAN PEMBULUH DARAH",
     "KULIT DAN KELAMIN": "KULIT & PENYAKIT KELAMIN",
     "LUKA BAKAR/BURN": "LUKA BAKAR",
@@ -112,7 +117,7 @@ def load_inputs():
             ptd = txt(row.get("ptd"))
             if not drg or not ptd:
                 continue
-            # Same CW Asli × Adj CW basis used by the main simulator.
+            # Keep the tariff master available for DRG matching diagnostics.
             cw_raw = number(row.get("CW Asli").replace(".", "").replace(",", ".") if row.get("CW Asli") else 0)
             adj = number(row.get("Adj CW").replace(".", "").replace(",", ".") if row.get("Adj CW") else 0)
             master = tariff_master.get(drg, {})
@@ -165,7 +170,7 @@ def main():
             locus = allowed[0]
             group = txt(row.get("kelompok_idrg"))
             icd_service = txt(row.get("kelompok_icd"))
-            drg = txt(row.get("drg_final"))
+            drg = txt(row.get("drg_final") or row.get("code"))
             ina_code = txt(row.get("inacbg")).upper()
             mdc = txt(row.get("mdc"))
 
@@ -189,9 +194,9 @@ def main():
             rows_kept += 1
             ptd_raw = txt(row.get("ptd"))
             ptd = "RI" if ptd_raw == "1" else "RJ"
-            ina = number(row.get("total_tarif_inacbg"))
+            ina = number(row.get("total_tarif"))
             tariff = tariff_weights.get((ptd_raw, drg))
-            idrg = n * tariff["rate"] if tariff else 0.0
+            idrg = number(row.get("idrg_total_tarif_af_kris"))
             if not tariff:
                 unmatched_tariff_cases += n
             level = parse_level(row.get("klaim_kompetensi"))
@@ -203,7 +208,7 @@ def main():
             if code not in hospitals:
                 hospitals[code] = {
                     "code": code, "name": txt(row.get("nama_rs")), "locus": locus,
-                    "jenis": txt(row.get("jenis_rs")), "owner": txt(row.get("pemilik_rs")),
+                    "jenis": txt(row.get("jenis_rs")), "owner": txt(row.get("pemilik_rs") or row.get("kepemilikan_rs")),
                     "cls": txt(row.get("kelas_rs")).upper(),
                     "regional": txt(row.get("regional_2023")), "vertikal": txt(row.get("rs_vertikal")),
                     "blu": txt(row.get("blu_non_blu")),
@@ -225,7 +230,7 @@ def main():
             drg_cell[0] += n
             drg_cell[1] += ina
             drg_cell[2] += idrg
-            drg_desc[drg] = txt(row.get("desc_idrg"))
+            drg_desc[drg] = txt(row.get("desc_idrg") or row.get("desc_code"))
             month_code = txt(row.get("bulan_data_uji_coba"))
             month_label = MONTHS.get(month_code, month_code or "Periode tidak diketahui")
             month = months[(locus, month_label)]
@@ -254,12 +259,12 @@ def main():
             if code == hospital["code"]:
                 hospital["rows"].append([
                     service_index[label], level, 1 if ptd == "RI" else 0,
-                    value[0], round(value[1]), round(value[2]), round(value[3]),
+                    value[0], round(value[1]), value[2], round(value[3]),
                 ])
 
     drg_rows = defaultdict(list)
     for (locus, label, level, code), value in drgs.items():
-        drg_rows[locus].append([service_index[label], level, code, value[0], round(value[1]), round(value[2])])
+        drg_rows[locus].append([service_index[label], level, code, value[0], round(value[1]), value[2]])
 
     loci = []
     for kab, info in LOCI.items():
@@ -281,8 +286,8 @@ def main():
             "generatedAt": datetime.datetime.now().isoformat(timespec="seconds"),
             "sourceDir": os.path.dirname(SOURCE), "source": [os.path.basename(SOURCE)],
             "period": "15 Okt 2025 - 14 Okt 2026",
-            "tariffIdrg": "(CW Asli × Adj CW) × NBR A × AF Utilisasi",
-            "tariffFormula": "Per DRG: CW Asli × Adj CW × NBR A × AF Utilisasi; AF = 1 bila DRG tidak ditemukan",
+            "tariffIdrg": "Mirroring iDRG · kolom idrg_total_tarif_af_kris",
+            "tariffFormula": "Spending INA-CBG dari total_tarif; spending mirroring iDRG dari idrg_total_tarif_af_kris",
             "rows": rows_kept, "sourceRowsScanned": rows_read,
             "faskesBlankCases": competency_fallback_cases,
             "forensikRemappedCases": forensik_remapped,
