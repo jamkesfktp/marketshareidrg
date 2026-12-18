@@ -203,6 +203,7 @@
     // Tarif otomatis mengikuti generasi iDRG pada periode sumber data.
     updateActiveTariff(DEFAULT_TARIFF_BY_DATASET[datasetKey]);
 
+    recalculateTotals();
     updateDataState();
     populateFilters(true);
     populateHospitalSelector();
@@ -243,6 +244,7 @@
     : (data.hospitals.length > 0 ? data.hospitals[0].code : "");
 
   const state = {
+    excludeUnmapped: true,
     targetCode: defaultTarget,
     targetCodes: defaultTarget ? [defaultTarget] : [],
     activeSlide: 0,
@@ -549,6 +551,10 @@
     return uniqueServices.filter((service) => !isUnmappedService(service) && getCompetency(hospital, service) > 0);
   }
 
+  function getSimulationServices(hospital) {
+    return getTableServicesForTarget(hospital).filter((service) => !isUnmappedService(service));
+  }
+
   function getHospitalExistingMetrics(hospital) {
     const services = getTableServicesForTarget(hospital);
     const serviceMetrics = services.map((service) => hospital?.services?.[service]).filter(Boolean);
@@ -624,9 +630,6 @@
   }
 
   function getLevelRules(competency, serviceName = "") {
-    if (competency === 0 && serviceName.toLowerCase().includes('forensik')) {
-      return { tambah: [1], kurang: [2, 3, 4] };
-    }
     switch (competency) {
       case 0: return { tambah: [], kurang: [1, 2, 3, 4] };
       case 1: return { tambah: [1], kurang: [2, 3, 4] };
@@ -726,7 +729,7 @@
 
   function computeScenario() {
     const target = targetHospital();
-    const mappedServices = data.services.filter((service) => !isUnmappedService(service));
+    const mappedServices = getSimulationServices(target);
     const serviceRows = mappedServices.map((service) => {
       const targetItem = target?.services?.[service];
       const regionalItem = regionalService(service);
@@ -817,9 +820,10 @@
     const deltaPercent = existing.total[INA] ? delta / existing.total[INA] : 0;
     const unclassifiedCases = existing.unclassified[CASES];
     const severityTotals = existing.severity;
-    const displayedServices = state.excludeUnmapped
-      ? [...new Set([...data.services, "FORENSIK DAN MEDIKOLEGAL"])].filter((service) => !isUnmappedService(service))
-      : existing.services;
+    const displayedServices = existing.services;
+    const excludedCompetencyServices = state.excludeUnmapped
+      ? data.services.filter(service => !isUnmappedService(service) && getCompetency(target, service) === 0)
+      : [];
     const rankedServices = displayedServices
       .map((service) => {
         const excludedLevelZero = state.excludeUnmapped && getCompetency(target, service) === 0;
@@ -828,17 +832,31 @@
       .sort((a, b) => b.total[CASES] - a.total[CASES] || a.service.localeCompare(b.service));
     const displayCases = (value) => value ? formatNumber(value) : "—";
     const displayMoney = (value) => value ? formatMatrixMoney(value) : "—";
+    const reportIcon = (kind) => {
+      const paths = {
+        cases: '<circle cx="16" cy="10" r="4"/><circle cx="7" cy="13" r="3"/><circle cx="25" cy="13" r="3"/><path d="M9 26v-3a7 7 0 0 1 14 0v3zM2 24v-2a5 5 0 0 1 7-5m21 7v-2a5 5 0 0 0-7-5"/>',
+        money: '<ellipse cx="16" cy="8" rx="10" ry="4"/><path d="M6 8v6c0 5 20 5 20 0V8M6 14v6c0 5 20 5 20 0v-6M6 20v4c0 5 20 5 20 0v-4"/>',
+        trend: '<path d="M4 27h24M8 23v-5m7 5v-9m7 9V9M5 13l8-5 5 2 9-7"/>',
+        down: '<path d="M5 9h22L16 25z" fill="currentColor" stroke="none"/>',
+        up: '<path d="M5 23h22L16 7z" fill="currentColor" stroke="none"/>',
+        percent: '<path d="M7 25 25 7"/><circle cx="9" cy="9" r="4"/><circle cx="23" cy="23" r="4"/>'
+      };
+      return `<span class="existing-cases-icon icon-${kind}" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${paths[kind]}</svg></span>`;
+    };
+    const hospitalLabel = document.querySelector(".existing-cases-hospital");
+    if (hospitalLabel) hospitalLabel.textContent = target.name;
 
     document.getElementById("slide1Title").textContent = `Kasus Eksisting Per Layanan - ${target.name}`;
     document.getElementById("existingSlide").innerHTML = `
       <div class="existing-report-kpis">
-        <article class="existing-report-kpi kpi-cases"><span>Total Kasus:</span><strong>${formatNumber(existing.total[CASES])}</strong><em data-pptx-text="Jumlah kasus eksisting">${state.excludeUnmapped ? "Level 0 dan kasus belum terklasifikasi dikecualikan" : "Semua layanan; kasus belum terklasifikasi ditampilkan terpisah"}</em></article>
-        <article class="existing-report-kpi kpi-ina"><span>Pendapatan INA-CBG:</span><strong>${formatMoney(existing.total[INA])}</strong><em>${activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–15 Okt 2026"}</em></article>
-        <article class="existing-report-kpi kpi-idrg"><span>Pendapatan iDRG:</span><strong>${formatMoney(existing.total[IDRG])}</strong><em>${TARIFF_SCENARIOS[state.activeTariffScenario]?.chip || "Tarif iDRG aktif"}</em></article>
-        <article class="existing-report-kpi kpi-difference ${delta < 0 ? "is-loss" : "is-gain"}"><span>Selisih Pendapatan:</span><strong>${formatMoney(delta)}</strong><em>iDRG − INA-CBG</em></article>
-        <article class="existing-report-kpi kpi-percentage ${delta < 0 ? "is-loss" : "is-gain"}"><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></article>
+        <article class="existing-report-kpi kpi-cases">${reportIcon("cases")}<div><span>Total Kasus:</span><strong>${formatNumber(existing.total[CASES])}</strong><em>Jumlah kasus eksisting</em></div></article>
+        <article class="existing-report-kpi kpi-ina">${reportIcon("money")}<div><span>Pendapatan INA-CBG:</span><strong>${formatMoney(existing.total[INA])}</strong><em>${activeDatasetKey === "jan_des" ? "Data tahun 2025" : "Data 15 Okt 2025–14 Okt 2026"}</em></div></article>
+        <article class="existing-report-kpi kpi-idrg">${reportIcon("trend")}<div><span>Pendapatan iDRG:</span><strong>${formatMoney(existing.total[IDRG])}</strong><em>Mirroring iDRG</em></div></article>
+        <article class="existing-report-kpi kpi-difference ${delta < 0 ? "is-loss" : "is-gain"}">${reportIcon(delta < 0 ? "down" : "up")}<div><span>Selisih Pendapatan:</span><strong>${formatMoney(delta)}</strong><em>iDRG − INA-CBG</em></div></article>
+        <article class="existing-report-kpi kpi-percentage ${delta < 0 ? "is-loss" : "is-gain"}">${reportIcon("percent")}<div><span>Persentase:</span><strong>${formatPercent(deltaPercent)}</strong><em>Dari pendapatan INA-CBG</em></div></article>
       </div>
-      <div style="margin: 0px 0 12px 12px; font-size: 13px; font-weight: 500; display: flex; gap: 20px; color: #475569;">
+      <div class="existing-cases-legend">
+      <div class="existing-cases-legend-items">
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="display: inline-block; width: 14px; height: 14px; background-color: #fef08a; border: 1px solid #eab308; border-radius: 3px;"></span>
           <span>Sesuai Kompetensi RS Target</span>
@@ -847,10 +865,12 @@
           <span style="display: inline-block; width: 14px; height: 14px; background-color: #fbcfe8; border: 1px solid #f472b6; border-radius: 3px;"></span>
           <span>1 Tingkat di Bawah Kompetensi RS Target</span>
         </div>
-        <div style="font-size:11px;color:#64748b;align-self:center;" data-pptx-text="Versi kompetensi 1 Desember 2026">Versi kompetensi 1 Desember 2026; nilai 0 atau layanan yang belum tercatat ditampilkan sebagai “Tidak Kompeten”.</div>
+      </div>
+        <div class="existing-cases-note">* Update data kompetensi 1 Desember 2026 · ${state.excludeUnmapped ? `${formatNumber(excludedCompetencyServices.length)} layanan Tidak Kompeten disembunyikan. Matikan Kecualikan Level 0 untuk menampilkannya.` : "Level 0 ditampilkan sebagai Tidak Kompeten"}</div>
       </div>
       <div class="existing-matrix-wrap">
         <table class="existing-matrix-table" aria-label="Kasus eksisting per layanan diurutkan berdasarkan persentase kasus terbesar">
+          <colgroup><col class="col-no"><col class="col-service"><col class="col-competency"><col class="col-cases"><col class="col-share"><col class="col-money"><col class="col-money">${severityRanks.map(() => '<col class="col-detail"><col class="col-detail"><col class="col-detail">').join("")}</colgroup>
           <thead>
             <tr><th rowspan="2" class="matrix-no">No</th><th rowspan="2" class="matrix-service">Layanan RS</th><th rowspan="2" class="matrix-competency">Kompetensi</th><th rowspan="2" class="matrix-total matrix-summary">Total Kasus</th><th rowspan="2" class="matrix-share matrix-summary">% Kasus</th><th rowspan="2" class="matrix-total-ina matrix-summary">Total INA-CBG</th><th rowspan="2" class="matrix-total-idrg matrix-summary">Total iDRG</th>${severityRanks.map((rank) => `<th colspan="3">${levelNames[rank]}</th>`).join("")}</tr>
             <tr>${severityRanks.map(() => `<th>Kasus</th><th>INA-CBG</th><th>iDRG</th>`).join("")}</tr>
@@ -876,6 +896,9 @@
           <tfoot><tr><td></td><td colspan="2">Total D–M–U–P · ${formatNumber(unclassifiedCases)} kasus belum terklasifikasi</td><td class="matrix-total matrix-summary num">${formatNumber(existing.total[CASES])}</td><td class="matrix-share matrix-summary num">100%</td><td class="matrix-total-ina matrix-summary num">${formatMatrixMoney(existing.total[INA])}</td><td class="matrix-total-idrg matrix-summary num">${formatMatrixMoney(existing.total[IDRG])}</td>${severityRanks.map((rank) => { const value = severityTotals[rank]; return `<td class="num">${formatNumber(value[CASES])}</td><td class="num">${formatMatrixMoney(value[INA])}</td><td class="num">${formatMatrixMoney(value[IDRG])}</td>`; }).join("")}</tr></tfoot>
         </table>
       </div>`;
+    const report = document.getElementById("existingSlide");
+    const legend = report.querySelector(".existing-cases-legend");
+    if (legend) report.appendChild(legend);
   }
 
   function renderRegionalSlide() {
@@ -921,7 +944,6 @@
     if (!slide) return;
     const target = targetHospital();
     const result = computeAddressable();
-    const targetHasCompetencyData = data.services.some((service) => getCompetency(target, service) > 0);
     document.getElementById("slide3Subtitle").textContent = `Kompetensi ${target.name} menentukan tingkat keparahan yang mampu dilayani.`;
     slide.innerHTML = `
       <div class="kpi-grid addressable-kpis">
@@ -932,7 +954,7 @@
       </div>
       <article class="panel addressable-table-panel">
         <div class="table-wrap addressable-table-wrap"><table class="compact-table addressable-matrix-table"><colgroup><col class="addressable-service-col"><col class="addressable-competency-col"><col class="addressable-capability-col"><col class="addressable-number-col"><col class="addressable-number-col"><col class="addressable-number-col"><col class="addressable-money-col"><col class="addressable-competitor-col"></colgroup><thead><tr><th>Layanan</th><th>Kompetensi target</th><th>Keparahan yang mampu dilayani</th><th class="num">Kasus regional eligible</th><th class="num">Eksisting eligible</th><th class="num">External pool</th><th class="num">iDRG external</th><th class="num">Kompetitor setara</th></tr></thead><tbody>
-          ${result.rows.filter((row) => !targetHasCompetencyData || row.competency > 0).map((row) => `<tr><td class="service-name">${escapeHtml(formatService(row.service))}</td><td>${levelBadge(row.competency)}</td><td>${capabilityCells(row.competency)}</td><td class="num">${formatNumber(row.eligibleRegional[CASES])}</td><td class="num">${formatNumber(row.eligibleExisting[CASES])}</td><td class="num">${formatNumber(row.external[CASES])}</td><td class="num">${formatTableMoney(row.external[IDRG])}</td><td class="num">${formatNumber(row.competitors)}</td></tr>`).join("")}
+          ${result.rows.filter((row) => !state.excludeUnmapped || row.competency > 0).map((row) => `<tr><td class="service-name">${escapeHtml(formatService(row.service))}</td><td>${levelBadge(row.competency)}</td><td>${capabilityCells(row.competency)}</td><td class="num">${formatNumber(row.eligibleRegional[CASES])}</td><td class="num">${formatNumber(row.eligibleExisting[CASES])}</td><td class="num">${formatNumber(row.external[CASES])}</td><td class="num">${formatTableMoney(row.external[IDRG])}</td><td class="num">${formatNumber(row.competitors)}</td></tr>`).join("")}
         </tbody></table></div>
       </article>`;
   }
@@ -1072,6 +1094,14 @@
   function renderGlobalSimulationSlide() {
     const target = targetHospital();
     if (!target) return;
+    const serviceSelect = document.getElementById("globalSimServiceSelect");
+    if (serviceSelect) {
+      const selected = serviceSelect.value || "ALL";
+      const services = getSimulationServices(target);
+      serviceSelect.innerHTML = '<option value="ALL">Semua Layanan (Global)</option>' +
+        services.map(service => `<option value="${escapeHtml(service)}">${escapeHtml(formatService(service))}</option>`).join("");
+      serviceSelect.value = services.includes(selected) ? selected : "ALL";
+    }
 
     const tambahMode = document.getElementById('globalSimTambahSelect') ? document.getElementById('globalSimTambahSelect').value : 'tambah_up';
     const kurangMode = document.getElementById('globalSimKurangSelect') ? document.getElementById('globalSimKurangSelect').value : 'kurang_dm';
@@ -1134,7 +1164,7 @@
       } else {
         competitorCount++;
         // Hitung semua kompetensi layanan (24 layanan) di RS ini
-        data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
+        getSimulationServices(target).forEach(svc => {
           const hComp = getCompetency(h, svc);
           if (hComp === 1) compCountD++;
           else if (hComp === 2) compCountM++;
@@ -1145,7 +1175,7 @@
     });
     
     // Compute Regional Cases for the target service(s)
-    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const mappedServiceNames = getSimulationServices(target);
     const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
@@ -1168,7 +1198,7 @@
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const mappedServiceNames = getSimulationServices(target);
       const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
@@ -1192,7 +1222,7 @@
           }
         } else {
           competitorCount++;
-          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
+          getSimulationServices(target).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -1722,7 +1752,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const mappedServiceNames = getSimulationServices(target);
     const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
@@ -1745,7 +1775,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const mappedServiceNames = getSimulationServices(target);
       const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
@@ -1769,7 +1799,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
+          getSimulationServices(target).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -2140,31 +2170,20 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }
 
     const globalService = document.getElementById("globalSimServiceSelect")?.value;
-    if (!window.dynamicMarketService || !data.services.includes(window.dynamicMarketService)) {
-      window.dynamicMarketService = globalService && globalService !== "ALL" && data.services.includes(globalService)
+    const availableServices = getTableServicesForTarget(target).filter((item) => !isUnmappedService(item));
+    if (!availableServices.length) {
+      container.innerHTML = '<p>Tidak ada layanan sesuai filter. Matikan Kecualikan Level 0 untuk melihat layanan Tidak Kompeten.</p>';
+      return;
+    }
+    if (!window.dynamicMarketService || !availableServices.includes(window.dynamicMarketService)) {
+      window.dynamicMarketService = globalService && globalService !== "ALL" && availableServices.includes(globalService)
         ? globalService
-        : data.services.find((service) => getCompetency(target, service) > 0) || data.services[0];
+        : availableServices.find((service) => getCompetency(target, service) > 0) || availableServices[0];
     }
     const service = window.dynamicMarketService;
     const targetComp = getSimulationCompetency(target, service);
-    const targetSrv = target.services?.[service];
+    const targetSrv = target.services?.[service] || { total: createZeroMetric(), severity: {} };
     const regionalSrv = data.regional?.services?.[service] || { total: createZeroMetric(), severity: {} };
-
-    if (!targetSrv || targetComp <= 0) {
-      container.innerHTML = `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:800;color:#334155;">Layanan:</label>
-          <select id="dynamicMarketServiceSelect" style="min-width:420px;padding:7px 10px;border:1.5px solid #7c3aed;border-radius:7px;font-weight:700;">
-            ${data.services.map((item) => `<option value="${escapeHtml(item)}" ${item === service ? "selected" : ""}>${escapeHtml(formatService(item))}</option>`).join("")}
-          </select>
-        </div>
-        <div style="padding:24px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;color:#92400e;font-weight:700;">RS target tidak memiliki kompetensi pada layanan ini. Pilih layanan lain untuk menjalankan simulasi dinamis.</div>`;
-      container.querySelector("#dynamicMarketServiceSelect")?.addEventListener("change", (event) => {
-        window.dynamicMarketService = event.target.value;
-        renderDynamicMarketShareSlide();
-      });
-      return;
-    }
 
     const rules = getLevelRules(targetComp, service);
     const targetCodes = new Set(selectedTargets.map((hospital) => hospital.code));
@@ -2284,14 +2303,20 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       .map((item) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;"><span>${shortLevelNames[item.level]}</span><span><input class="dynamic-market-pct" data-scenario="${scenarioIndex}" data-direction="${direction}" data-level="${item.level}" type="number" min="0" max="100" step="0.01" value="${pctFor(scenarioIndex, item)}" style="width:52px;padding:3px;text-align:right;border:1px solid #cbd5e1;border-radius:4px;font-weight:800;">%</span></label>`)
       .join("") || '<span style="color:#94a3b8;">—</span>';
     container.innerHTML = `
+      ${state.excludeUnmapped ? '<p class="source-note">Filter Kecualikan Level 0 aktif. Matikan filter untuk menampilkan layanan Tidak Kompeten dalam simulasi.</p>' : ''}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px;padding:8px 10px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:9px;">
         <button type="button" onclick="copyFullTable(this)" style="background:#2563eb;color:#fff;border:none;padding:5px 12px;border-radius:5px;font-weight:bold;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:6px;"><span style="font-size:14px;">??</span> Copy Seluruh Tabel (untuk Excel / PPT)</button>
         <div style="display:flex;align-items:center;gap:9px;min-width:0;">
           <label style="font-size:11px;font-weight:900;color:#5b21b6;white-space:nowrap;">LAYANAN</label>
           <select id="dynamicMarketServiceSelect" style="min-width:420px;max-width:660px;padding:6px 9px;border:1.5px solid #7c3aed;border-radius:7px;background-color:#fff;font-size:12px;font-weight:750;color:#312e81;">
-            ${data.services.map((item) => `<option value="${escapeHtml(item)}" ${item === service ? "selected" : ""}>${escapeHtml(formatService(item))}</option>`).join("")}
+            ${availableServices.map((item) => `<option value="${escapeHtml(item)}" ${item === service ? "selected" : ""}>${escapeHtml(formatService(item))}</option>`).join("")}
           </select>
-          <span style="padding:5px 9px;border-radius:999px;background:#7c3aed;color:#fff;font-size:11px;font-weight:900;white-space:nowrap;">Target: ${levelNames[targetComp]}</span>
+          <label style="font-size:11px;font-weight:800;">Target simulasi
+            <select id="dynamicMarketCompetencySelect" style="padding:5px;border-radius:6px;border:1px solid #7c3aed;">
+              ${(state.excludeUnmapped ? [1, 2, 3, 4] : [0, 1, 2, 3, 4]).map((level) => `<option value="${level}" ${level === targetComp ? "selected" : ""}>${levelNames[level]}</option>`).join("")}
+            </select>
+          </label>
+          <span style="font-size:11px;">Aktual: ${levelNames[getCompetency(target, service)]}</span>
           <div class="dynamic-source-control" style="display:flex;align-items:center;gap:6px;font-size:10px;font-weight:900;color:#5b21b6;white-space:nowrap;">SUMBER TAMBAHAN
             <span style="padding:6px 9px;border:1.5px solid #7c3aed;border-radius:7px;background-color:#fff;color:#312e81;font-size:11px;">${sourceRelationLabel}</span>
           </div>
@@ -2377,6 +2402,15 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     container.querySelector("#dynamicMarketServiceSelect")?.addEventListener("change", (event) => {
       window.dynamicMarketService = event.target.value;
       renderDynamicMarketShareSlide();
+    });
+    container.querySelector("#dynamicMarketCompetencySelect")?.addEventListener("change", (event) => {
+      const level = Number(event.target.value);
+      state.competencyOverrides = state.competencyOverrides || {};
+      if (level === getCompetency(target, service)) delete state.competencyOverrides[service];
+      else state.competencyOverrides[service] = level;
+      delete state.serviceScenarios[service];
+      if (window.dynamicMarketOverrides) delete window.dynamicMarketOverrides[overrideKey];
+      renderAll();
     });
     container.querySelector("#dynamicMarketExcelBtn")?.addEventListener("click", (event) => {
       const button = event.currentTarget;
@@ -2697,7 +2731,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const totalCases = regional.total[CASES];
     const totalIna = regional.total[INA];
     const totalIdrg = regional.total[IDRG];
-    const totalActive = data.hospitals.length;
+    const activeRegionalHospitals = data.hospitals.filter(hospital =>
+      getHospitalExistingMetricsForServices(hospital, regional.services)[CASES] > 0
+    );
+    const totalActive = activeRegionalHospitals.length;
 
     const formatMoneyUnit = (val) => {
     const numeric = Number(val) || 0;
@@ -2715,10 +2752,21 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     // Hospital classes
     const classCounts = { A: 0, B: 0, C: 0, D: 0 };
-    data.hospitals.forEach(h => {
+    activeRegionalHospitals.forEach(h => {
       const cls = String(h.class || '').toUpperCase().trim();
       if (classCounts[cls] !== undefined) classCounts[cls]++;
     });
+    const regionProvinces = new Set(activeRegionalHospitals.map(h => h.province).filter(Boolean));
+    const regionKey = regionProvinces.size === 1 ? "city" : "province";
+    const regionCounts = new Map();
+    activeRegionalHospitals.forEach(h => {
+      const name = String(h[regionKey] || "Wilayah belum tercatat");
+      regionCounts.set(name, (regionCounts.get(name) || 0) + 1);
+    });
+    const rankedRegions = [...regionCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "id"));
+    const shownRegions = rankedRegions.slice(0, 5);
+    const remainingRegions = rankedRegions.slice(5).reduce((sum, entry) => sum + entry[1], 0);
+    if (remainingRegions) shownRegions.push([`Wilayah lainnya (${rankedRegions.length - 5})`, remainingRegions]);
 
     // Top 5 hospitals
     const topHospitals = data.hospitals.map((hospital) => ({
@@ -2789,12 +2837,18 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       <div class="regional-profile-layout" style="display:grid;grid-template-columns:minmax(360px,42%) minmax(0,1fr);gap:16px;height:100%;min-height:0;">
         <!-- Left: Interactive Vector Map Container -->
         <div style="background:linear-gradient(180deg,#f8fffe 0%,#ffffff 100%);border:1px solid #b9ddd2;border-radius:14px;padding:9px;box-shadow:0 8px 24px rgba(15,118,110,.09);display:flex;flex-direction:column;height:100%;min-height:0;">
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:3px 5px 9px;gap:8px;"><div style="flex:0 0 auto;"><div style="font-size:11px;font-weight:900;color:#0f766e;letter-spacing:.08em;">SEBARAN RUMAH SAKIT</div><div style="font-size:10px;color:#64748b;margin-top:2px;" data-pptx-text="Wilayah analisis">Wilayah sesuai filter aktif</div></div><div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap;"><span style="padding:5px 7px;border-radius:7px;background:#ccfbf1;color:#0f766e;font-size:10px;font-weight:900;white-space:nowrap;">${formatNumber(totalActive)} RS AKTIF</span>${['A','B','C','D'].map((cls, i) => `<span style="min-width:42px;padding:5px 6px;border-radius:7px;background:${['#eff6ff','#f0fdf4','#fff7ed','#fdf4ff'][i]};border:1px solid ${['#bfdbfe','#bbf7d0','#fed7aa','#f5d0fe'][i]};color:${['#1d4ed8','#15803d','#c2410c','#a21caf'][i]};font-size:10px;font-weight:900;text-align:center;white-space:nowrap;">${cls} · ${classCounts[cls]}</span>`).join('')}</div></div>
+          <div style="padding:3px 5px 9px;"><div style="font-size:11px;font-weight:900;color:#0f766e;letter-spacing:.08em;">SEBARAN RUMAH SAKIT</div><div style="font-size:10px;color:#64748b;margin-top:2px;" data-pptx-text="Wilayah analisis">Wilayah sesuai filter aktif</div></div>
           <div id="junwatuMapContainer" class="regional-map-crop" role="img" aria-label="Peta Vektor Indonesia" style="flex:1 1 auto;height:100%;min-height:380px;position:relative;border-radius:10px;overflow:hidden;border:1px solid #dbeafe;background:#f8fafc;display:flex;align-items:center;justify-content:center;">
             <div id="junwatuLoader" style="color:#0284c7; font-size: 14px; font-weight:600; display:flex; gap:8px; align-items:center;">
               <div style="width:20px;height:20px;border:2px solid #0284c7;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;"></div>
               Memuat Peta Regional...
             </div>
+          </div>
+          <div class="regional-map-distribution">
+            <div class="regional-map-distribution-heading"><strong>Sebaran RS Aktif</strong><b>${formatNumber(totalActive)} RS aktif</b></div>
+            <div class="regional-map-classes">${['A','B','C','D'].map(cls => `<span>Kelas ${cls} <strong>${formatNumber(classCounts[cls])}</strong></span>`).join('')}</div>
+            <div class="regional-map-region-label">Sebaran ${regionKey === "city" ? "kabupaten/kota" : "provinsi"}</div>
+            <div class="regional-map-regions">${shownRegions.map(([name, count]) => `<span>${escapeHtml(name)} <b>· ${formatNumber(count)}</b></span>`).join('') || '<span>Tidak ada RS pada filter ini</span>'}</div>
           </div>
         </div>
 
@@ -6742,6 +6796,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const target = targetHospital();
     if (!target) return;
     const service = state.selectedService;
+    if (!getSimulationServices(target).includes(service)) {
+      slide.innerHTML = '<p>Tidak ada layanan sesuai filter kompetensi.</p>';
+      return;
+    }
     const rank = state.selectedSeverity;
     const competency = getCompetency(target, service);
     const capable = competency >= rank;
@@ -6760,7 +6818,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       <div class="competition-layout">
         <article class="panel competition-controls">
           <div class="field-grid">
-            <label class="select-field"><span>Layanan</span><select id="serviceSelect">${data.services.map((item) => `<option value="${escapeHtml(item)}" ${item === service ? "selected" : ""}>${escapeHtml(formatService(item))}</option>`).join("")}</select></label>
+            <label class="select-field"><span>Layanan</span><select id="serviceSelect">${getSimulationServices(target).map((item) => `<option value="${escapeHtml(item)}" ${item === service ? "selected" : ""}>${escapeHtml(formatService(item))}</option>`).join("")}</select></label>
             <label class="select-field"><span>Tingkat keparahan</span><select id="severitySelect">${severityRanks.map((item) => `<option value="${item}" ${item === rank ? "selected" : ""}>${levelNames[item]}</option>`).join("")}</select></label>
           </div>
           <div class="share-split">
@@ -6828,6 +6886,19 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const showDeltaMoney = (value) => `${value > 0 ? "+" : ""}${formatMoneyUnit(value)}`;
     const deltaColor = (value) => value > 0 ? "#15803d" : value < 0 ? "#b91c1c" : "#334155";
     const fmtPct = (value) => `${value > 0 ? "+" : ""}${(value * 100).toFixed(2).replace(".", ",")}%`;
+    const caseShare = (value) => existingCases > 0
+      ? `${(value / existingCases * 100).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% dari kasus eksisting`
+      : "Persentase tidak tersedia";
+    const impactIcon = (name) => {
+      const paths = {
+        cases: '<rect x="6" y="5" width="20" height="24" rx="3"/><path d="M12 5V3h8v2M11 14h10M11 19h10M11 24h6"/>',
+        hospital: '<path d="M4 28h24M7 28V9h18v19M12 9V4h8v5M13 15h6m-3-3v6M11 22h3m4 0h3"/>',
+        exit: '<path d="M13 5H6v22h7M14 16h15m-6-6 6 6-6 6"/>',
+        trend: '<path d="M4 27h24M8 23v-6m8 6V12m8 11V7M5 13l8-5 5 2 9-7"/>',
+        money: '<ellipse cx="16" cy="8" rx="10" ry="4"/><path d="M6 8v8c0 5 20 5 20 0V8M6 16v7c0 5 20 5 20 0v-7"/>'
+      };
+      return `<svg class="rbkp-impact-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.cases}</svg>`;
+    };
     const periodLabel = DATASET_PERIODS[activeDatasetKey]?.periodDisplay || "Mengikuti filter dataset";
     const periodBadge = document.querySelector('[data-slide="22"] .existing-period-badge');
     if (periodBadge) periodBadge.innerHTML = `Data Spending iDRG<br><strong>${escapeHtml(periodLabel)}</strong>`;
@@ -6835,11 +6906,11 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     slide.innerHTML = `
       <div class="rbkp-impact-layout">
         <section class="rbkp-impact-case-section">
-          <h2 class="rbkp-impact-section-title">Dampak pada Jumlah Kasus</h2>
+          <h2 class="rbkp-impact-section-title">${impactIcon("hospital")} Dampak pada Jumlah Kasus</h2>
           <div class="rbkp-impact-case-kpis">
-            <article class="rbkp-impact-kpi"><span>Kasus Eksisting</span><strong>${formatNumber(existingCases)}</strong><small>Kasus sebelum simulasi RBKP</small></article>
-            <article class="rbkp-impact-kpi kpi-rbkp-cases"><span>Kasus Pasca RBKP</span><strong>${formatNumber(projectedCases)}</strong><small>Setelah penyesuaian kompetensi</small></article>
-            <article class="rbkp-impact-kpi kpi-case-change"><span>Perubahan Kasus</span><strong>${deltaCases > 0 ? "+" : ""}${formatNumber(deltaCases)}</strong><small>${fmtPct(pctCases)} dibanding eksisting</small></article>
+            <article class="rbkp-impact-kpi">${impactIcon("cases")}<div><span>Kasus Eksisting</span><strong>${formatNumber(existingCases)}</strong><small>Kasus sebelum simulasi RBKP</small></div></article>
+            <article class="rbkp-impact-kpi kpi-rbkp-cases">${impactIcon("hospital")}<div><span>Kasus Pasca RBKP</span><strong>${formatNumber(projectedCases)}</strong><small>Setelah penyesuaian kompetensi</small></div></article>
+            <article class="rbkp-impact-kpi kpi-case-change">${impactIcon("trend")}<div><span>Perubahan Kasus</span><strong style="color:${deltaColor(deltaCases)}">${deltaCases > 0 ? "+" : ""}${formatNumber(deltaCases)}</strong><small>${existingCases > 0 ? fmtPct(pctCases) + " dibanding eksisting" : "Persentase tidak tersedia"}</small></div></article>
           </div>
           <div class="rbkp-impact-flow-row">
             <div class="rbkp-impact-flow-card"><span>Kasus Eksisting</span><strong>${formatNumber(existingCases)}</strong></div>
@@ -6847,22 +6918,22 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <div class="rbkp-impact-flow-branch" aria-label="Kasus eksisting setelah penyesuaian kompetensi">
               <div class="rbkp-impact-flow-branch-brace" aria-hidden="true"></div>
               <div class="rbkp-impact-flow-branch-options">
-                <div class="rbkp-impact-flow-card is-compact"><span>Tetap di RS</span><strong>${formatNumber(retainedCases)}</strong></div>
-                <div class="rbkp-impact-flow-card is-compact is-exit"><span>Keluar RS</span><strong>${formatNumber(exitedCases)}</strong></div>
+                <div class="rbkp-impact-flow-card is-compact"><span>Tetap di RS</span><strong>${formatNumber(retainedCases)}</strong><small style="color:#15803d">${caseShare(retainedCases)}</small></div>
+                <div class="rbkp-impact-flow-card is-compact is-exit"><span>Keluar RS</span><strong>${formatNumber(exitedCases)}</strong><small>${caseShare(exitedCases)}</small></div>
               </div>
             </div>
             <div class="rbkp-impact-flow-symbol" aria-hidden="true">+</div>
-            <div class="rbkp-impact-flow-card"><span>Kasus masuk</span><strong>${formatNumber(addedCases)}</strong></div>
+            <div class="rbkp-impact-flow-card is-entry"><span>Kasus masuk</span><strong>${formatNumber(addedCases)}</strong><small>${caseShare(addedCases)}</small></div>
             <div class="rbkp-impact-flow-symbol" aria-hidden="true">→</div>
             <div class="rbkp-impact-flow-card is-result"><span>Kasus Pasca RBKP</span><strong>${formatNumber(projectedCases)}</strong></div>
           </div>
         </section>
         <section class="rbkp-impact-money-section">
-          <h2 class="rbkp-impact-section-title">Dampak pada Pendapatan <small>(Rp miliar)</small></h2>
+          <h2 class="rbkp-impact-section-title">${impactIcon("money")} Dampak pada Pendapatan <small>(Rp miliar)</small></h2>
           <div class="rbkp-impact-money-kpis">
-            <article class="rbkp-impact-kpi kpi-ina"><span>INA-CBG Eksisting</span><strong>${formatMoneyUnit(existingIna)}</strong><small>Baseline pendapatan</small></article>
-            <article class="rbkp-impact-kpi kpi-mirroring"><span>iDRG Mirroring</span><strong>${formatMoneyUnit(mirroringIdrg)}</strong><small>Kasus eksisting · tarif aktif</small></article>
-            <article class="rbkp-impact-kpi kpi-post-idrg"><span>iDRG Pasca RBKP</span><strong>${formatMoneyUnit(projectedIdrg)}</strong><small>Pendapatan setelah simulasi</small></article>
+            <article class="rbkp-impact-kpi kpi-ina">${impactIcon("money")}<div><span>INA-CBG Eksisting</span><strong>${formatMoneyUnit(existingIna)}</strong><small>Baseline pendapatan</small></div></article>
+            <article class="rbkp-impact-kpi kpi-mirroring">${impactIcon("cases")}<div><span>iDRG Mirroring</span><strong>${formatMoneyUnit(mirroringIdrg)}</strong><small>Kasus eksisting · tarif aktif</small></div></article>
+            <article class="rbkp-impact-kpi kpi-post-idrg">${impactIcon("trend")}<div><span>iDRG Pasca RBKP</span><strong>${formatMoneyUnit(projectedIdrg)}</strong><small>Pendapatan setelah simulasi</small></div></article>
           </div>
           <div class="rbkp-impact-comparisons">
             <article class="rbkp-impact-compare">
@@ -6957,6 +7028,11 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     };
 
     let grandEksKasus = 0;
+    const caseRangeShare = (min, max, baseline) => {
+      if (!(baseline > 0)) return "—";
+      const pct = (value) => (value / baseline * 100).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+      return min === max ? pct(min) : `${pct(min)} – ${pct(max)}`;
+    };
     let grandEksIna = 0;
     let grandMinKk = 0, grandMaxKk = 0;
     let grandMinKrp = 0, grandMaxKrp = 0;
@@ -6978,7 +7054,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const mappedServiceNames = getSimulationServices(target);
     const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
@@ -7001,7 +7077,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const mappedServiceNames = getSimulationServices(target);
       const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
@@ -7025,7 +7101,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
+          getSimulationServices(target).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -7127,10 +7203,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <div style="font-size: 10px; color: #64748b; font-weight: 500;">${formatTableMoney(existingIna)}</div>
           </td>
           
-          <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-maxKk, -minKk, false)}</td>
+          <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-maxKk, -minKk, false)}<div style="font-size:10px;color:#b91c1c;">${caseRangeShare(minKk, maxKk, tKasus)}</div></td>
           <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-maxKrp, -minKrp, true)}</td>
           
-          <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(minTk, maxTk, false)}</td>
+          <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(minTk, maxTk, false)}<div style="font-size:10px;color:#15803d;">${caseRangeShare(minTk, maxTk, tKasus)}</div></td>
           <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(minTrp, maxTrp, true)}</td>
           
           <td style="background:#ffffff; white-space:nowrap; text-align:center;">${formatCell(minNetK, maxNetK, false)}</td>
@@ -7172,10 +7248,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
             <div style="font-size: 10px; color: #64748b; font-weight: 600;">${formatTableMoney(grandEksIna)}</div>
           </td>
           
-          <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-grandMaxKk, -grandMinKk, false)}</td>
+          <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-grandMaxKk, -grandMinKk, false)}<div style="font-size:10px;color:#b91c1c;">${caseRangeShare(grandMinKk, grandMaxKk, grandEksKasus)}</div></td>
           <td style="background:#fff1f2; white-space:nowrap; text-align:center;">${formatCell(-grandMaxKrp, -grandMinKrp, true)}</td>
           
-          <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(grandMinTk, grandMaxTk, false)}</td>
+          <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(grandMinTk, grandMaxTk, false)}<div style="font-size:10px;color:#15803d;">${caseRangeShare(grandMinTk, grandMaxTk, grandEksKasus)}</div></td>
           <td style="background:#f0fdf4; white-space:nowrap; text-align:center;">${formatCell(grandMinTrp, grandMaxTrp, true)}</td>
           
           <td style="background:#ffffff; white-space:nowrap; text-align:center;">${formatCell(grandMinNetK, grandMaxNetK, false)}</td>
@@ -7264,7 +7340,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     let targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
     
     // Compute Regional Cases for the target service(s)
-    const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+    const mappedServiceNames = getSimulationServices(target);
     const activeServices = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
     const regTotalD = {cases: 0, rp: 0};
     const regTotalM = {cases: 0, rp: 0};
@@ -7287,7 +7363,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
     (function(){
       targetServiceSelect = document.getElementById('globalSimServiceSelect')?.value || 'ALL';
-      const mappedServiceNames = data.services.filter((service) => !isUnmappedService(service));
+      const mappedServiceNames = getSimulationServices(target);
       const servicesToSimulate = targetServiceSelect === 'ALL' ? mappedServiceNames : (mappedServiceNames.includes(targetServiceSelect) ? [targetServiceSelect] : []);
       
       // Compute Competitor count for the badge
@@ -7311,7 +7387,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
           }
         } else {
           competitorCount++;
-          data.services.filter((svc) => !isUnmappedService(svc)).forEach(svc => {
+          getSimulationServices(target).forEach(svc => {
             const hComp = getCompetency(h, svc);
             if (hComp === 1) compCountD++;
             else if (hComp === 2) compCountM++;
@@ -7644,12 +7720,9 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       }
     });
     
-    if (data.regional) {
-      processItem(data.regional);
-      if (data.regional.services) {
-        Object.values(data.regional.services).forEach(s => processItem(s));
-      }
-    }
+    // Regional totals follow the same geographic scope and each hospital's
+    // service competency. Rebuild when the Level 0 switch changes.
+    data.regional = computeRegionalFromHospitals(data.hospitals, state.excludeUnmapped);
   }
   function updateTargetMeta() {
     const target = targetHospital();
@@ -7702,15 +7775,16 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       }
 
       const calcResult = window.computeServiceScenarios(service, scenarioTarget, data, state, CASES, INA, IDRG, severityMetric, getLevelRules,
-        window.getSimMode ? window.getSimMode() : 'regional_all', getCompetency);
+        window.getSimMode ? window.getSimMode() : 'regional_all',
+        (hospital, svc) => hospital === scenarioTarget ? targetCompetency : getCompetency(hospital, svc));
       const scnEvals = calcResult.scnEvals;
       const scenarios = state.serviceScenarios[service];
       
-      const allTambahK = scnEvals.map(s => s.tambahK);
-      const allTambahRp = scnEvals.map(s => s.tambahRp);
-      const allKurangK = scnEvals.map(s => s.kurangK);
-      const allKurangRp = scnEvals.map(s => s.kurangRp);
-      const allNetK = scnEvals.map(s => s.netK);
+      const allTambahK = scnEvals.map(s => s.totalTambahKasus);
+      const allTambahRp = scnEvals.map(s => s.totalTambahRp);
+      const allKurangK = scnEvals.map(s => s.totalKurangKasus);
+      const allKurangRp = scnEvals.map(s => s.totalKurangRp);
+      const allNetK = scnEvals.map(s => s.netKasus);
       const allNetRp = scnEvals.map(s => s.netRp);
       const allPascaRbkp = scnEvals.map(s => s.pascaRp);
       
@@ -8049,6 +8123,18 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         }).join('')}</tbody></table></div>`;
   }
 
+  function formatRecommendationMarkup(text) {
+    const pattern = /[▲▼↑↓](?:\s*(?:Rp\s*)?\d[\d.,]*(?:\s*(?:kasus|miliar|M\b|%))?(?:\s*\([+-][\d.,]+%\))?)?|[−-]\s*\d[\d.,]*(?:\s*(?:kasus|miliar|M\b|%))?/g;
+    let result = "", last = 0;
+    for (const match of String(text || "").matchAll(pattern)) {
+      result += escapeHtml(String(text).slice(last, match.index));
+      const down = /^[▼↓−-]/.test(match[0]);
+      result += `<span style="color:${down ? "#b91c1c" : "#15803d"};font-weight:900;">${escapeHtml(match[0])}</span>`;
+      last = match.index + match[0].length;
+    }
+    return result + escapeHtml(String(text || "").slice(last));
+  }
+
   function renderServiceInsights(target, service, competency, simulation) {
     return `<section class="service-insights" aria-label="Dasar rekomendasi">
       <details class="service-insight-method" data-pptx-technical="true"><summary>Dasar rekomendasi</summary><p>Regional mengikuti data/filter aktif. Kompetitor mampu melayani dihitung dari RS di luar target dengan kompetensi selevel atau satu tingkat di atas level kasus. Indikator peningkatan membandingkan kasus regional per penyedia yang mampu melayani pada jenjang berikutnya dengan jenjang eksisting; ini indikator perencanaan, bukan kapasitas aktual atau keputusan akreditasi. Pool eligible mengikuti sumber tambahan pada simulasi dan tidak sama dengan semua kasus regional. Rekomendasi SDM dan sarpras mengikuti perubahan jumlah kasus dan tambahan bersih pada level Utama/Paripurna dari hasil simulasi aktif selama periode dataset terpilih. Rekomendasi ini menunjukkan arah kebutuhan sumber daya; jumlah tenaga, ruang, dan alat tidak dihitung dari simulasi kasus saja.</p></details>
@@ -8176,7 +8262,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       
       const calcResult = window.computeServiceScenarios(
         service, scenarioTarget, data, state, CASES, INA, IDRG, severityMetric, getLevelRules,
-        window.getSimMode ? window.getSimMode() : 'regional_all', getCompetency
+        window.getSimMode ? window.getSimMode() : 'regional_all',
+        (hospital, svc) => hospital === scenarioTarget ? targetCompetency : getCompetency(hospital, svc)
       );
       
       const { baseTambahan, basePengurangan, scnEvals: scnMetrics, chosenIdx: mostLogicalScenarioIndex } = calcResult;
@@ -8416,7 +8503,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <th style="background-color:#0f766e;color:#fff;font-weight:900;text-align:left;padding:7px 10px;">Kompetensi Layanan RS :</th>
                     <th colspan="5" style="background-color:#0f766e;color:#fff;font-weight:900;padding:7px 10px;">
                       <select class="service-competency-select" data-service="${escapeHtml(service)}" style="background-color:transparent;color:#fff;border:1.5px solid rgba(255,255,255,0.6);border-radius:5px;padding:3px 8px;font-weight:900;font-size:14px;cursor:pointer;outline:none;">
-                        ${[0,1,2,3,4].map(l => `<option value="${l}" ${l===targetCompetency?'selected':''} style="background-color:#0f766e;color:#fff;">${escapeHtml(levelNames[l]||'Belum ditetapkan')}</option>`).join('')}
+                        ${(state.excludeUnmapped ? [1,2,3,4] : [0,1,2,3,4]).map(l => `<option value="${l}" ${l===targetCompetency?'selected':''} style="background-color:#0f766e;color:#fff;">${escapeHtml(levelNames[l]||'Belum ditetapkan')}</option>`).join('')}
                       </select>
                       ${targetCompetency !== actualCompetency ? `<span style="font-size:11px;opacity:.85;margin-left:8px;">Aktual: ${escapeHtml(levelNames[actualCompetency]||'-')}</span>` : ''}
                     </th>
@@ -8452,7 +8539,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
             <div style="display:flex;align-items:stretch;gap:0;margin-top:10px;background:#fff;border:1px solid #cbd5e1;border-radius:0;min-height:80px;width:100%;box-sizing:border-box;">
               <div class="service-recommendation-label" style="flex-shrink:0;background:#0f766e;color:#cc0000;font-size:16px;font-weight:900;padding:14px 18px;text-align:center;line-height:1.25;display:flex;align-items:center;justify-content:center;width:160px;min-width:160px;max-width:160px;box-sizing:border-box;">Rekomendasi</div>
-              <div style="flex:1;font-size:26px;font-weight:900;color:#0f766e;padding:12px 20px;line-height:1.3;white-space:pre-line;display:flex;align-items:center;">${escapeHtml(window.ServiceInsights.recommendation(formatService(service), targetCompetency, window.dynamicSimRecap[window.dynamicSimRecap.length - 1]))}</div>
+              <div style="flex:1;font-size:26px;font-weight:900;color:#0f766e;padding:12px 20px;line-height:1.3;white-space:pre-line;display:flex;align-items:center;"><span>${formatRecommendationMarkup(window.ServiceInsights.recommendation(formatService(service), targetCompetency, window.dynamicSimRecap[window.dynamicSimRecap.length - 1]))}</span></div>
               <div style="flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:8px 18px;background:#fff;">
                 <img src="img/logo-kemenkes.png" alt="Kemenkes" style="width:120px;height:auto;object-fit:contain;">
               </div>
@@ -9756,6 +9843,13 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }
 
     const target = targetHospital();
+    if (target && state.excludeUnmapped) {
+      const services = getSimulationServices(target);
+      if (!services.includes(state.selectedService)) {
+        state.selectedService = services[0] || "";
+        state.selectedSeverity = getCompetency(target, state.selectedService) || 1;
+      }
+    }
     if (target && data.services) {
       data.services.sort((a, b) => {
         const casesA = target.services[a] && target.services[a].total ? target.services[a].total[0] : 0;
@@ -11161,17 +11255,17 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     return "download-started";
   }
 
-  async function exportDashboardToPptx(event) {
-    const button = event?.currentTarget?.id === "exportGSlidesBtn"
+  async function exportDashboardToPptx(event, imageMode = false) {
+    const button = imageMode ? document.getElementById("exportImageGenPptx") : event?.currentTarget?.id === "exportGSlidesBtn"
       ? document.getElementById("exportGSlidesBtn")
       : document.getElementById("exportPptx");
     const status = document.getElementById("exportStatus");
-    const defaultLabel = "Export PPTX";
+    const defaultLabel = imageMode ? "PPTX ImageGen" : "Export PPTX";
     let exportStage;
     const target = targetHospital();
     const exportDate = new Date().toISOString().slice(0, 10);
-    const filename = `market-share-idrg-${target.code}-${exportDate}.pptx`;
-    const currentStateKey = dashboardExportStateKey();
+    const filename = `market-share-idrg-${target.code}-${exportDate}${imageMode ? "-imagegen" : ""}.pptx`;
+    const currentStateKey = dashboardExportStateKey() + (imageMode ? ":imagegen" : ":standard");
 
     if (cachedDashboardPptx && cachedDashboardPptx.stateKey !== currentStateKey) {
       cachedDashboardPptx = null;
@@ -11234,6 +11328,30 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
       const built = buildPptxExportPages();
       exportStage = built.exportStage;
+      if (imageMode) {
+        const generated = await window.MarketShareImageGen.prepare(built.pages, target);
+        if (!generated) {
+          showPptxExportNotice("Ekspor ImageGen dibatalkan.", true);
+          return;
+        }
+        const cover = document.createElement("section");
+        cover.className = "pptx-export-page";
+        exportStage.prepend(cover);
+        built.pages.unshift(cover);
+        generated.forEach((src, index) => {
+          const page = built.pages[index];
+          const img = document.createElement("img");
+          img.src = src;
+          img.alt = index ? "Slide " + index : "Cover";
+          img.style.cssText = "display:block;width:100%;height:100%;object-fit:fill;";
+          page.replaceChildren(img);
+        });
+        await Promise.all(generated.map(src => {
+          const img = new Image();
+          img.src = src;
+          return img.decode().catch(() => {});
+        }));
+      }
       if (document.fonts?.ready) await document.fonts.ready;
       await waitForExportLayout();
 
@@ -11246,7 +11364,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         svgAsVector: true,
         theme: { headFontFace: "Century Gothic", bodyFontFace: "Century Gothic" }
       });
-      cachedDashboardPptx = { blob, filename, stateKey: dashboardExportStateKey() };
+      cachedDashboardPptx = { blob, filename, stateKey: currentStateKey };
 
       const result = await savePptxBlob(blob, filename, fileHandle);
 
@@ -11292,7 +11410,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     }
   }
 
-  function computeRegionalFromHospitals(hospitals) {
+  function computeRegionalFromHospitals(hospitals, excludeLevelZero = false) {
     const regional = {
       total: createZeroMetric(),
       severity: {},
@@ -11300,18 +11418,19 @@ document.getElementById("globalSimulationSlide").innerHTML = `
       services: {}
     };
     for (const h of hospitals) {
-      addVectors(regional.total, h.total);
+      if (!excludeLevelZero) addVectors(regional.total, h.total);
       
-      if (h.unclassified) {
+      if (!excludeLevelZero && h.unclassified) {
         addVectors(regional.unclassified, h.unclassified);
       }
       
-      for (const sev in h.severity) {
+      for (const sev in (excludeLevelZero ? {} : h.severity)) {
         if (!regional.severity[sev]) regional.severity[sev] = createZeroMetric();
         addVectors(regional.severity[sev], h.severity[sev]);
       }
       
       for (const svc in h.services) {
+        if (excludeLevelZero && (isUnmappedService(svc) || getCompetency(h, svc) === 0)) continue;
         if (!regional.services[svc]) {
           regional.services[svc] = { competency: 0, total: createZeroMetric(), severity: {} };
         }
@@ -11319,6 +11438,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         const rs = regional.services[svc];
         
         addVectors(rs.total, s.total);
+        if (excludeLevelZero) addVectors(regional.total, s.total);
         
         if (s.unclassified) {
           if (!rs.unclassified) rs.unclassified = createZeroMetric();
@@ -11328,6 +11448,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
         for (const sev in s.severity) {
           if (!rs.severity[sev]) rs.severity[sev] = createZeroMetric();
           addVectors(rs.severity[sev], s.severity[sev]);
+          if (excludeLevelZero) {
+            if (!regional.severity[sev]) regional.severity[sev] = createZeroMetric();
+            addVectors(regional.severity[sev], s.severity[sev]);
+          }
         }
       }
     }
@@ -11435,7 +11559,6 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   }
 
   function applyNationalIdrgScope() {
-    state.excludeUnmapped = false;
     // Keep the dataset and tariff scenario selected in the sidebar for national reporting.
     data = originalData;
     recalculateTotals();
@@ -11445,7 +11568,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const muhammadiyahToggle = document.getElementById("muhammadiyahFilterToggle");
     if (muhammadiyahToggle) muhammadiyahToggle.checked = false;
     const excludeLevelZeroToggle = document.getElementById("excludeUnmappedToggle");
-    if (excludeLevelZeroToggle) excludeLevelZeroToggle.checked = false;
+    if (excludeLevelZeroToggle) excludeLevelZeroToggle.checked = state.excludeUnmapped;
     applyFilters();
     updateButtonLabels();
   }
@@ -11527,6 +11650,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   });
 
   document.getElementById("exportPptx").addEventListener("click", exportDashboardToPptx);
+  document.getElementById("exportImageGenPptx")?.addEventListener("click", event => exportDashboardToPptx(event, true));
 
   async function captureSvgToPng(containerId) {
     const container = document.getElementById(containerId);
@@ -11619,6 +11743,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
 
   document.getElementById("excludeUnmappedToggle")?.addEventListener("change", (e) => {
     state.excludeUnmapped = e.target.checked;
+    if (state.excludeUnmapped) {
+      Object.keys(state.competencyOverrides).forEach(service => {
+        if (state.competencyOverrides[service] === 0) delete state.competencyOverrides[service];
+      });
+    }
+    state.serviceScenarios = {};
+    window.globalSimScenarios = null;
+    window.globalSimKurangScenarios = null;
     recalculateTotals();
     updateDataState();
     renderAll();
