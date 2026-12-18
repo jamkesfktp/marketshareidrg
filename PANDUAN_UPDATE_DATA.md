@@ -2,8 +2,8 @@
 
 ## Sumber data aktif
 
-- 2025 (Januari–Desember): `okt2026/merged_2025_spending_grouper_2026_s1_v1.csv.gz`
-- Uji coba (15 Oktober 2025–14 Oktober 2026): `C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv`
+- 2025 (Januari–Desember): `C:\Users\PUSBIKES-KEMKES\Downloads\data_2025_spending_tarif_s1_v2_20261218.txt.zip`
+- Uji coba (15 Oktober 2025–14 Oktober 2026): `C:\Users\PUSBIKES-KEMKES\Downloads\data_2025_2026_spending_tarif_s1_v2_okt_okt_20261218.txt.zip`
 - Master kompetensi RS yang dipakai aplikasi: `data/competencies-2026-12-01.json`
 
 ## Kolom spending

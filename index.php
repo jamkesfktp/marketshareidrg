@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 session_start();
 if (!isset($_SESSION['user_logged_in']) || $_SESSION['user_logged_in'] !== true) {
     header("Location: login.php");
@@ -13,7 +13,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulator Market Share Regional Rumah Sakit</title>
-  <link rel="stylesheet" href="css/style.css?v=20261207-kemenkes-deck-16x9">
+  <link rel="stylesheet" href="css/style.css?v=20261215-regional-map-distribution">
 </head>
 <body class="simulator-app app-booting">
   <div id="appBootScreen" class="app-boot-screen" role="status" aria-live="polite" aria-label="Menyiapkan aplikasi">
@@ -134,10 +134,10 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
             </div>
           </section>
 
-          <section class="slide existing-detail-slide" data-slide="2" aria-labelledby="slide1Title" hidden>
+          <section class="slide existing-detail-slide existing-cases-slide" data-slide="2" aria-labelledby="slide1Title" hidden>
             <div class="existing-report-title">
               <h1 id="slide1Title">Kasus Eksisting Per Layanan</h1>
-              <div class="existing-period-badge">Data Spending iDRG<br><strong>periode 15 Okt 2025 - 15 Okt 2026</strong></div>
+              <div class="existing-cases-meta"><div class="existing-period-badge">Data Spending iDRG <strong>periode 15 Okt 2025 - 14 Okt 2026</strong></div><span class="existing-cases-hospital"></span></div>
             </div>
             <div id="existingSlide" class="existing-report-content"></div>
           </section>
@@ -403,6 +403,7 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
           <span class="deck-counter" id="slideCounter">1 / 8</span>
           <div style="display: flex; gap: 8px;">
             <button id="exportPptx" class="export-pptx-button" type="button" style="background:#1a73e8; font-size:10px; padding:4px 8px;">⬡ PPTX</button>
+            <button id="exportImageGenPptx" class="export-pptx-button" type="button" style="background:#087e83;font-size:10px;padding:4px 8px;">PPTX ImageGen</button>
             <button id="exportGSlidesBtn" class="export-pptx-button" type="button" style="background: #1a73e8; font-size: 10px; padding: 4px 8px;">⬡ GSlides</button>
             <button id="exportExcelBtn" class="export-pptx-button export-excel-button" type="button" style="background:#1a73e8; font-size:10px; padding:4px 8px;">⬡ Excel</button>
           </div>
@@ -528,16 +529,17 @@ $loggedInUser = htmlspecialchars(isset($_SESSION['username']) ? $_SESSION['usern
         <div style="font-size: 11px; color: #64748b; margin-top: -4px; line-height: 1.4;">Hanya menampilkan 131 RS Jejaring Resmi Muhammadiyah &amp; 'Aisyiyah (Data RSMA.xlsx).</div>
 
         <label style="font-size: 13px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: #1e293b; font-weight: 700; margin-top: 4px;">
-          <input type="checkbox" id="excludeUnmappedToggle" style="cursor: pointer; width: 16px; height: 16px; margin: 0;"> Kecualikan Level 0
+          <input type="checkbox" id="excludeUnmappedToggle" checked style="cursor: pointer; width: 16px; height: 16px; margin: 0;"> Kecualikan Level 0
         </label>
         <div style="font-size: 11px; color: #64748b; margin-top: -4px; line-height: 1.4;">Mengecualikan perhitungan untuk kasus yang layanannya Tidak Kompeten (Level 0).</div>
       </div>
     </div>
   </aside>
-  <script src="js/data-loader.js?v=20261215-okt-okt-agregat-parts"></script>
+  <script src="js/data-loader.js?v=20261218-s1-v2"></script>
   <script>sessionStorage.setItem('simulator_logged_in', 'true');</script>
 </body>
 </html>
+
 
 
 

@@ -21,7 +21,8 @@
     "js/idrg-tariff-master.js?v=20261207-nov-master-tariff",
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
-    "js/app.js?v=20261215-pptx-presentation-copy"
+    "js/imagegen-slides.js?v=20261215-imagegen",
+    "js/app.js?v=20261215-level-zero-startup-fix"
   ];
 
   function appendScript(src) {
@@ -36,7 +37,7 @@
 
   try {
     if (!window.DecompressionStream) throw new Error("Browser ini belum mendukung pembacaan data terkompresi. Gunakan browser terbaru.");
-    const response = await fetch("js/data.json.gz?v=20261215-okt-okt-agregat-parts", { cache: "no-cache" });
+    const response = await fetch("js/data.json.gz?v=20261218-s1-v2", { cache: "no-cache" });
     if (!response.ok) throw new Error(`Data aplikasi gagal diunduh (HTTP ${response.status}).`);
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));

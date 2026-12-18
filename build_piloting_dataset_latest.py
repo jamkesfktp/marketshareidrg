@@ -13,7 +13,9 @@ SOURCE = os.environ.get(
     "PILOTING_CSV",
     r"C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv",
 )
-OUTPUT = os.path.join(ROOT, "js", "piloting-data.js")
+OUTPUT = os.environ.get("PILOTING_OUTPUT", os.path.join(ROOT, "js", "piloting-data.js"))
+GLOBAL_VAR = os.environ.get("PILOTING_VAR", "window.pilotingData")
+PERIOD_LABEL = os.environ.get("PILOTING_PERIOD", "15 Okt 2025 - 14 Okt 2026")
 COMPETENCY_PATH = os.path.join(ROOT, "data", "competencies-2026-12-01.json")
 TARIFF_MASTER_PATH = os.path.join(ROOT, "data", "idrg-tarif-master.json")
 TARIFF_WEIGHTS_PATH = os.path.join(ROOT, "data", "spending-tariffs.tsv")
@@ -285,7 +287,7 @@ def main():
         "meta": {
             "generatedAt": datetime.datetime.now().isoformat(timespec="seconds"),
             "sourceDir": os.path.dirname(SOURCE), "source": [os.path.basename(SOURCE)],
-            "period": "15 Okt 2025 - 14 Okt 2026",
+            "period": PERIOD_LABEL,
             "tariffIdrg": "Mirroring iDRG · kolom idrg_total_tarif_af_kris",
             "tariffFormula": "Spending INA-CBG dari total_tarif; spending mirroring iDRG dari idrg_total_tarif_af_kris",
             "rows": rows_kept, "sourceRowsScanned": rows_read,
@@ -307,7 +309,7 @@ def main():
     }
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
     with open(OUTPUT, "w", encoding="utf-8") as fh:
-        fh.write("window.pilotingData=")
+        fh.write(f"{GLOBAL_VAR}=")
         json.dump(output, fh, ensure_ascii=False, separators=(",", ":"))
         fh.write(";\n")
     print(json.dumps({
