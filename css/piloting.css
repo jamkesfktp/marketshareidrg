@@ -150,26 +150,102 @@ table.pt.compact th { padding: 5px 6px; font-size: 11px; }
 .locus-card h3 { margin: 0 0 6px; font-size: 18px; color: #0f766e; }
 .locus-card .row { display: flex; justify-content: space-between; font-size: 13.5px; padding: 2px 0; border-bottom: 1px dashed #e2e8f0; }
 .locus-card .row b { font-variant-numeric: tabular-nums; }
-.exec-cover-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,36%); grid-template-rows: auto auto auto minmax(0,1fr); grid-template-areas: "base base" "title title" "sim sim" "loci map"; gap: 9px 12px; flex: 1 1 auto; min-height: 0; height: 100%; }
-.exec-cover-kpis { grid-area: base; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; }
-.exec-cover-section-title { grid-area: title; margin: 0; align-self: end; color: #087f84; font-size: 18px; line-height: 1.1; }
-.exec-cover-sim-kpis { grid-area: sim; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
-.exec-cover-layout .kpi { min-width: 0; padding: 8px 10px; border-left-width: 4px; }
-.exec-cover-layout .kpi .k-lbl { font-size: 10px; line-height: 1.2; }
-.exec-cover-layout .kpi .k-val { font-size: 19px; line-height: 1.15; white-space: nowrap; }
-.exec-cover-layout .kpi .k-sub { font-size: 10px; line-height: 1.15; }
-.exec-cover-loci { grid-area: loci; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 9px; min-width: 0; min-height: 0; }
-.exec-locus-card { min-width: 0; min-height: 0; padding: 8px 10px; border-top-width: 4px; overflow: hidden; }
-.exec-locus-card h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 15px; line-height: 1.15; margin-bottom: 5px; }
-.exec-locus-card h3 .small { white-space: nowrap; font-size: 10px; }
-.exec-locus-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: calc(100% - 23px); min-height: 0; }
-.exec-locus-columns section { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 5px 7px; background: #f2f8f7; border-radius: 6px; }
-.exec-locus-columns .exec-locus-post { background: #eef7f6; }
-.exec-locus-columns h4 { margin: 0 0 1px; color: #087f84; font-size: 10px; line-height: 1.15; text-transform: uppercase; }
-.exec-locus-columns strong { color: #23343c; font-size: 14px; line-height: 1.1; white-space: nowrap; }
-.exec-locus-columns span { color: #475569; font-size: 11px; line-height: 1.15; white-space: nowrap; }
-.exec-locus-columns b { margin-top: 3px; font-size: 10px; line-height: 1.15; }
-.exec-cover-map { grid-area: map; min-width: 0; min-height: 0; height: 100%; }
+/* Rekap Lokus Piloting */
+.pilot-overview { container: pilot-overview / inline-size; color: #12243c; }
+.pilot-stage .pilot-overview {
+  background: #fff url("../assets/pptx-template/slide-background.png") center top / 100% 100% no-repeat;
+}
+.pilot-stage .pilot-overview .ps-head {
+  background: transparent; border: 0; padding: 16px 7% 12px; min-height: 90px;
+}
+.pilot-stage .pilot-overview .ps-head h1 {
+  color: #006a72; font-size: clamp(23px, 2.7cqw, 47px);
+  white-space: normal; overflow: visible; line-height: 1.12;
+}
+.pilot-stage .pilot-overview .ps-badge {
+  padding: 0; background: transparent; color: #006a72; text-align: right;
+  font-size: clamp(11px, 1.15cqw, 20px);
+}
+.pilot-stage .pilot-overview .ps-badge b { font-weight: 500; }
+.pilot-overview .ps-badge .ps-badge-meta { display: block; color: #bf1729; font-size: 1em; }
+.pilot-stage .pilot-overview .ps-body { padding: 8px 2% 12px; }
+.pilot-stage .pilot-overview .ps-foot { min-height: 40px; padding: 0; }
+.pilot-stage .pilot-overview .ps-foot img { visibility: hidden; }
+.exec-cover-layout {
+  --overview-accent: #00888e;
+  display: grid; grid-template-columns: minmax(0, 1.83fr) minmax(0, 1fr);
+  grid-template-areas: "base base" "title title" "sim sim" "loci map";
+  gap: clamp(8px, 1cqw, 16px); min-width: 0;
+}
+.exec-cover-kpis, .exec-cover-sim-kpis { display: grid; gap: clamp(7px, .65cqw, 12px); }
+.exec-cover-kpis { grid-area: base; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.exec-cover-sim-kpis { grid-area: sim; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.exec-cover-section-title {
+  grid-area: title; justify-self: start; margin: 0; padding: 5px 14px;
+  border-radius: 7px; background: var(--overview-accent); color: #fff;
+  font-size: clamp(16px, 1.7cqw, 30px); line-height: 1.2;
+}
+.pilot-overview .exec-cover-layout .kpi {
+  min-width: 0; padding: 9px clamp(7px, .9cqw, 16px); border: 1px solid var(--kpi-edge);
+  border-left: 5px solid var(--kpi-bar); background: var(--kpi-bg);
+}
+.exec-cover-layout .kpi.teal { --kpi-edge:#a5dfdf; --kpi-bar:#00888e; --kpi-bg:#ddf4f3; }
+.exec-cover-layout .kpi.orange { --kpi-edge:#f4d4a1; --kpi-bar:#e99618; --kpi-bg:#fff3e1; }
+.exec-cover-layout .kpi.blue { --kpi-edge:#a5d8ef; --kpi-bar:#0089c5; --kpi-bg:#e0f1fc; }
+.exec-cover-layout .kpi.green { --kpi-edge:#a2dba8; --kpi-bar:#159b3a; --kpi-bg:#e3f5e4; }
+.exec-cover-layout .kpi.red { --kpi-edge:#efb8c1; --kpi-bar:#d62443; --kpi-bg:#fbe8eb; }
+.exec-cover-layout .kpi .k-lbl { font-size: clamp(10px, .98cqw, 17px); line-height: 1.2; color: #20394a; }
+.pilot-overview .exec-cover-layout .kpi .k-val {
+  margin-top: 5px; font-size: clamp(16px, 2.2cqw, 37px); line-height: 1.12; overflow-wrap: anywhere;
+}
+.pilot-overview .exec-cover-layout .kpi:is(.orange,.blue) .k-val { font-size: clamp(14px, 1.68cqw, 28px); }
+.pilot-overview .exec-cover-layout .kpi .k-sub { font-size: clamp(10px, .94cqw, 16px); color: #20394a; }
+.exec-cover-layout .kpi.green :is(.k-val,.k-sub) { color: #087a2e; }
+.exec-cover-layout .kpi.red .k-val { color: #a81831; }
+.exec-cover-loci { grid-area: loci; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; min-width: 0; }
+.pilot-overview .exec-locus-card { min-width: 0; padding: 5px; border: 1px solid #74c9ce; border-radius: 9px; }
+.pilot-overview .exec-locus-card h3 {
+  display: flex; justify-content: space-between; align-items: center; gap: 5px;
+  margin: 0 0 6px; padding: 5px 7px; border-radius: 5px;
+  background: var(--overview-accent); color: #fff; font-size: clamp(12px, 1.55cqw, 27px); line-height: 1.12;
+}
+.exec-locus-card h3 span {
+  flex: none; border-radius: 4px; padding: 5px; background: #cfeeed; color: #006772;
+  font-size: clamp(9px, .92cqw, 16px); white-space: nowrap;
+}
+.exec-locus-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.exec-locus-columns section {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 4px 5px;
+  background: #f4f9f9; border: 1px solid #c5e4e6; border-radius: 6px;
+}
+.exec-locus-columns h4 {
+  margin: -4px -5px 2px; padding: 4px 5px; background: #cfeeed; border-radius: 5px 5px 0 0;
+  color: #006a72; font-size: clamp(9px, .91cqw, 16px); line-height: 1.15; text-transform: uppercase;
+}
+.exec-locus-columns strong { font-size: clamp(11px, 1.2cqw, 22px); line-height: 1.15; }
+.exec-locus-columns span, .exec-locus-columns b { font-size: clamp(9px, .92cqw, 16px); line-height: 1.2; }
+.exec-locus-columns .exec-delta { margin-top: auto; padding: 4px; border-radius: 5px; text-align: center; }
+.exec-delta.pos { background: #e2f4e3; color: #087a2e; }
+.exec-delta.neg { background: #fbe8eb; color: #b2162a; }
+.pilot-overview .exec-cover-map {
+  grid-area: map; min-width: 0; min-height: 0; border-color: #9fd5e3; background-color: #f1f8fa;
+  display: flex; align-items: center;
+}
+.exec-cover-map svg { max-height: 100%; }
+@container pilot-overview (max-width: 1050px) {
+  .exec-cover-layout { grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr); }
+}
+@container pilot-overview (max-width: 820px) {
+  .exec-cover-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "base" "title" "sim" "loci" "map"; }
+  .pilot-overview .exec-cover-map { min-height: 250px; }
+}
+@container pilot-overview (max-width: 540px) {
+  .pilot-stage .pilot-overview .ps-head { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .pilot-stage .pilot-overview .ps-badge { text-align: left; }
+  .exec-cover-kpis, .exec-cover-sim-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exec-cover-loci { grid-template-columns: minmax(0, 1fr); }
+  .pilot-stage .pilot-overview .ps-foot img { visibility: visible; height: 27px; margin-left: auto; margin-right: 10px; }
+}
 
 /* Export offscreen stage (16:9 presentation slides 1600x900) */
 .export-stage { position: absolute; left: -100000px; top: 0; width: 1600px; }

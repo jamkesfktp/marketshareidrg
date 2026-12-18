@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Analisis Market Share Lokus Piloting iDRG</title>
-  <link rel="stylesheet" href="css/piloting.css?v=20261208-pptx-fit">
+  <link rel="stylesheet" href="css/piloting.css?v=20261218-lokus-overview">
 </head>
 <body class="pilot-app">
   <div class="boot" id="pilotBoot">Memuat data lokus piloting…</div>
@@ -13,7 +13,7 @@
     <aside class="pilot-side">
       <div class="pilot-brand">
         <img src="img/logo-kemenkes.png" alt="Kemenkes">
-        <div><strong>Market Share Lokus Piloting</strong><span>Uji Coba iDRG · Okt 2025 – Okt 2026</span></div>
+        <div><strong>Market Share Lokus Piloting</strong><span id="pilotBrandPeriod">Uji Coba iDRG · Okt 2025 – Okt 2026</span></div>
         <button type="button" class="side-close-btn" id="sideCloseBtn" title="Tutup sidebar (tombol [)">◀</button>
       </div>
       <nav id="pilotNav"></nav>
@@ -27,6 +27,12 @@
           <button type="button" class="mode-btn active" id="modeExecBtn" data-mode="exec">👔 Paparan Pimpinan (19 Slide)</button>
           <button type="button" class="mode-btn" id="modeTechBtn" data-mode="tech">🔧 Teknis Lengkap</button>
         </div>
+        <label class="tb-field" id="periodField" title="Pilih periode data klaim lokus piloting">Periode
+          <select id="periodSelect">
+            <option value="okt_oct" selected>15 Okt 2025 – 14 Okt 2026</option>
+            <option value="jan_des">Jan – Des 2025</option>
+          </select>
+        </label>
         <label class="tb-field" id="scenarioField" title="Pilih skenario simulasi kompetensi RS">Skenario
           <select id="scenarioSelect">
             <option value="baseline">Aktual</option>
@@ -73,8 +79,9 @@
   <script src="js/xlsx.bundle.js"></script>
   <script src="js/dom-to-pptx.bundle.js?v=20261130-v2-table-grid"></script>
   <script src="js/pptxgen.bundle.js"></script>
-  <script src="js/piloting-data.js?v=20261208-competency-dec01"></script>
+  <script src="js/piloting-data.js?v=20261218-s1-v2"></script>
+  <script src="js/piloting-data-2025.js?v=20261218-s1-v2"></script>
   <script src="js/piloting-core.js?v=20261130-v19-capacity"></script>
-  <script src="js/piloting.js?v=20261208-unlimited-capacity-pptx-fit"></script>
+  <script src="js/piloting.js?v=20261218-lokus-overview"></script>
 </body>
 </html>

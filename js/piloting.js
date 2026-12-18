@@ -1,11 +1,18 @@
 /* Analisis Market Share Lokus Piloting iDRG - UI, slide, peta, ekspor Excel & PPTX DOM */
 (function () {
   "use strict";
-  const D = window.pilotingData;
+  const PERIOD_CONFIG = {
+    okt_oct: { data: () => window.pilotingData, label: "15 Okt 2025 - 14 Okt 2026", short: "Okt 2025 – Okt 2026", badge: "Data Uji Coba iDRG", sideLabel: "Uji Coba iDRG" },
+    jan_des: { data: () => window.pilotingData2025, label: "Januari - Desember 2025", short: "Jan – Des 2025", badge: "Data Klaim 2025", sideLabel: "Klaim 2025" },
+  };
+  let initialPeriod = localStorage.getItem("pilot_period") || "okt_oct";
+  if (!PERIOD_CONFIG[initialPeriod] || !PERIOD_CONFIG[initialPeriod].data()) initialPeriod = "okt_oct";
+  let D = PERIOD_CONFIG[initialPeriod].data();
   const C = window.PilotingCore;
   const LV = C.LEVEL_NAMES;
   const LV_SHORT = ["TK", "D", "M", "U", "P"];
-  const PERIOD = "15 Okt 2025 - 14 Okt 2026";
+  let PERIOD = PERIOD_CONFIG[initialPeriod].label;
+  let PERIOD_BADGE = PERIOD_CONFIG[initialPeriod].badge;
   const TARIF_IDRG = "(CW Asli × Adj CW) × NBR A × AF Utilisasi";
   const MATRIX_ROWS = 20;
   const MARKET_SHARE_ROWS = 12;
@@ -17,6 +24,7 @@
 
   const state = {
     mode: localStorage.getItem("pilot_mode") || "exec",
+    period: initialPeriod,
     scenario: "baseline",
     capPct: null,
     view: "exec-cover",
@@ -95,7 +103,7 @@
       let slideNo = 1;
       VIEWS = [];
       const addExecView = ({ id, label, render }) => VIEWS.push({ id, group: grp, label: `${slideNo++}. ${label}`, render });
-      addExecView({ id: "exec-cover", label: "Peta Regional 4 Lokus Piloting", render: renderExecCover });
+      addExecView({ id: "exec-cover", label: "Rekap Lokus Piloting", render: renderExecCover });
       addExecView({ id: "exec-kesimpulan", label: "Kesimpulan 4 Lokus: Kasus Eksisting vs RBKP & iDRG", render: renderExecKesimpulan });
       for (let p = 0; p < layananPages; p++) addExecView({ id: `exec-kasus-layanan-${p + 1}`, label: `Kasus Regional per Layanan (${p + 1}/${layananPages})`, render: () => renderRekapLayanan(p, layananPages) });
       for (let p = 0; p < kompetensiPages; p++) addExecView({ id: `exec-kompetensi-${p + 1}`, label: `Sebaran Kompetensi RS per Layanan (${p + 1}/${kompetensiPages})`, render: () => renderRekapKomposisi(p, kompetensiPages) });
@@ -118,6 +126,7 @@
     const rekapKomposisiPages = Math.max(1, Math.ceil(D.services.length / REKAP_KOMP_ROWS));
     for (let p = 0; p < rekapKomposisiPages; p++) VIEWS.push({ id: `rekap-komposisi-${p + 1}`, group: "Ringkasan", label: `Sebaran Kompetensi RS per Layanan (${p + 1}/${rekapKomposisiPages})`, render: () => renderRekapKomposisi(p, rekapKomposisiPages) });
     VIEWS.push({ id: "rekap", group: "Ringkasan", label: "Rekap Simulasi RBKP 4 Lokus", render: renderRekap });
+    VIEWS.push({ id: "rekap-rinci", group: "Ringkasan", label: "Tabel Rincian Simulasi 4 Lokus", render: renderRekapRinci });
     R.loci.forEach((r) => {
       const g = r.locus.label;
       const id = r.locus.id;
@@ -143,12 +152,12 @@
   }
 
   // ---------- slide frame ----------
-  function frame(title, locusLabel, body, note = "") {
+  function frame(title, locusLabel, body, note = "", slideClass = "") {
     const metaParts = [capShortLabel()];
     if (state.scenario !== "baseline") metaParts.push(R.scenarioLabel);
-    return `<section class="pslide">
+    return `<section class="pslide${slideClass ? ` ${slideClass}` : ""}">
       <header class="ps-head"><h1>${esc(title)}${locusLabel ? ` - <span>${esc(locusLabel)}</span>` : ""}</h1>
-        <div class="ps-badge">Data Uji Coba iDRG<br><b>periode ${PERIOD}</b><div class="ps-badge-meta">${esc(metaParts.join(" · "))}</div></div></header>
+        <div class="ps-badge">${esc(PERIOD_BADGE)}<br><b>periode ${esc(PERIOD)}</b><div class="ps-badge-meta">${esc(metaParts.join(" · "))}</div></div></header>
       <div class="ps-body">${body}</div>
       <footer class="ps-foot"><div class="ps-note">${note}</div><img src="img/logo-kemenkes.png" alt="Kemenkes"></footer>
     </section>`;
@@ -173,7 +182,7 @@
   async function drawMap(box) {
     const mode = box.dataset.map;
     const aspect = Math.round((box.clientWidth / (box.clientHeight || 1)) * 100) / 100;
-    const cacheKey = `${mode}:${aspect}`;
+    const cacheKey = `${state.period}:${mode}:${aspect}`;
     const cachedSvg = mapSvgCache.get(cacheKey);
     if (cachedSvg) {
       box.replaceChildren(cachedSvg.cloneNode(true));
@@ -195,21 +204,23 @@
 
     if (mode === "all") {
       D.loci.forEach((l) => svg.querySelectorAll(`[id="${l.svgGroup}"] path, [id="${l.svgGroup}"] polygon`).forEach((el) => el.setAttribute("style", "fill:#8fd3fb;stroke:#ffffff;stroke-width:1.2;")));
-      // Focus on the span containing all four pilot sites so the markers and labels
-      // remain legible in the overview slide instead of shrinking into an Indonesia-wide map.
-      svg.setAttribute("viewBox", "0 250 1450 650");
-      D.loci.forEach((l, i) => {
+      svg.setAttribute("viewBox", "0 160 1510 750");
+      const labelOffsets = {
+        bandung: [-255, 44],
+        makassar: [68, -64],
+        muaraenim: [-285, 6],
+        tulungagung: [-40, 72],
+      };
+      D.loci.forEach((l) => {
         const [x, y] = proj(l.lat, l.lng);
-        const r = R.byId[l.id];
+        const [dx, dy] = labelOffsets[l.id] || [28, -44];
+        const labelWidth = 265;
+        mk("line", { x1: x, y1: y, x2: x + dx + labelWidth / 2, y2: y + dy + 24, stroke: "#c40d14", "stroke-width": 3 });
         mk("circle", { cx: x, cy: y, r: 15, fill: "#c40d14", stroke: "#fff", "stroke-width": 4.5 });
         mk("circle", { cx: x, cy: y, r: 5, fill: "#fff" });
-        const off = [[-165, -88], [38, -94], [-255, 36], [38, 48]][i];
-        mk("line", { x1: x, y1: y, x2: x + off[0] + 115, y2: y + off[1] + 27, stroke: "#c40d14", "stroke-width": 2.4 });
-        mk("rect", { x: x + off[0], y: y + off[1], width: 230, height: 54, rx: 10, fill: "#ffffff", stroke: "#17b3a9", "stroke-width": 2.6 });
-        const t1 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 22, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#0f766e", "font-family": "Century Gothic" });
-        t1.textContent = l.label;
-        const t2 = mk("text", { x: x + off[0] + 115, y: y + off[1] + 42, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "#334155", "font-family": "Century Gothic" });
-        t2.textContent = `${r.hospitals.length} RS · ${fN(r.totals.cases)} kasus`;
+        mk("rect", { x: x + dx, y: y + dy, width: labelWidth, height: 48, rx: 12, fill: "#ffffff", stroke: "#00888e", "stroke-width": 3 });
+        const label = mk("text", { x: x + dx + labelWidth / 2, y: y + dy + 32, "text-anchor": "middle", "font-size": 25, "font-weight": 800, fill: "#15343b", "font-family": "Century Gothic, Arial" });
+        label.textContent = l.label;
       });
       mapSvgCache.set(cacheKey, svg.cloneNode(true));
       return;
@@ -1045,6 +1056,10 @@
   }
 
   function renderRekap() {
+    return renderExecCover();
+  }
+
+  function renderRekapRinci() {
     const rows = R.loci;
     const T = R;
     const netTotCaseAmount = T.pasca.cases - T.totals.cases;
@@ -1107,7 +1122,9 @@
 
   // ---------- executive simulation slides ----------
   function renderExecCover() {
-    const cards = R.loci.map((r) => {
+    const orderedLoci = ["bandung", "makassar", "muaraenim", "tulungagung"]
+      .map((id) => R.byId[id]).filter(Boolean);
+    const cards = orderedLoci.map((r) => {
       const s = r.summary;
       const pascaK = s.dapat.cases;
       const pascaI = s.dapat.idrg;
@@ -1115,21 +1132,21 @@
       const dlPasca = delta(r.totals.ina, pascaI);
       const kasusKeluar = ratio(s.tidak.cases, r.totals.cases);
       return `<article class="locus-card exec-locus-card">
-        <h3>${esc(r.locus.label)} <span class="small muted">${r.hospitals.length} RS aktif</span></h3>
+        <h3>${esc(r.locus.label)} <span>${fN(r.hospitals.length)} RS aktif</span></h3>
         <div class="exec-locus-columns">
           <section class="exec-locus-existing">
             <h4>Kondisi Eksisting</h4>
             <strong>${fN(r.totals.cases)} kasus</strong>
             <span>INA-CBG ${fRp(r.totals.ina)}</span>
             <span>iDRG ${fRp(r.totals.idrg)}</span>
-            <b class="${dlEks.cls}" style="color:${dlEks.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dlEks.d)} (${dlEks.txt})</b>
+            <b class="exec-delta ${dlEks.cls}">${signedRpDelta(dlEks.d)} (${fP(dlEks.p === null ? null : Math.abs(dlEks.p))})</b>
           </section>
           <section class="exec-locus-post">
             <h4>Simulasi RBKP &amp; iDRG</h4>
             <strong>${fN(pascaK)} kasus</strong>
             <span>Keluar ${fN(s.tidak.cases)} (${fP(kasusKeluar, 1)})</span>
             <span>Spending ${fRp(pascaI)}</span>
-            <b class="${dlPasca.cls}" style="color:${dlPasca.d >= 0 ? "#15803d" : "#b91c1c"}">${signedRpDelta(dlPasca.d)} (${dlPasca.txt}) vs INA-CBG</b>
+            <b class="exec-delta ${dlPasca.cls}">${signedRpDelta(dlPasca.d)} (${fP(dlPasca.p === null ? null : Math.abs(dlPasca.p))})<br>vs INA-CBG</b>
           </section>
         </div>
       </article>`;
@@ -1140,7 +1157,7 @@
       <div class="exec-cover-layout">
         <div class="exec-cover-kpis">
           <div class="kpi teal"><div class="k-lbl">RS Aktif 4 Lokus</div><div class="k-val">${fN(R.rsCount)} RS</div></div>
-          <div class="kpi teal"><div class="k-lbl">Total Kasus</div><div class="k-val">${fN(R.totals.cases)}</div><div class="k-sub">15 Okt 2025 – 14 Okt 2026</div></div>
+          <div class="kpi teal"><div class="k-lbl">Total Kasus</div><div class="k-val">${fN(R.totals.cases)}</div></div>
           <div class="kpi orange"><div class="k-lbl">Spending INA-CBG</div><div class="k-val">${fRp(R.totals.ina)}</div></div>
           <div class="kpi blue"><div class="k-lbl">Spending iDRG Eksisting</div><div class="k-val">${fRp(R.totals.idrg)}</div></div>
           <div class="kpi ${dlEks.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih Eksisting iDRG vs INA-CBG</div><div class="k-val">${dlEks.txt}</div><div class="k-sub">${signedRpDelta(dlEks.d)}</div></div>
@@ -1150,12 +1167,12 @@
           <div class="kpi teal"><div class="k-lbl">Kasus RBKP &amp; iDRG</div><div class="k-val">${fN(R.pasca.cases)}</div><div class="k-sub">Dari ${fN(R.totals.cases)} kasus eksisting</div></div>
           <div class="kpi red"><div class="k-lbl">Kasus Keluar Lokus</div><div class="k-val">${fN(R.tidak.cases)}</div><div class="k-sub">${fP(ratio(R.tidak.cases, R.totals.cases), 1)} dari kasus eksisting</div></div>
           <div class="kpi blue"><div class="k-lbl">Spending RBKP &amp; iDRG</div><div class="k-val">${fRp(R.pasca.idrg)}</div></div>
-          <div class="kpi ${dlPasca.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih vs INA-CBG</div><div class="k-val">${signedRpDelta(dlPasca.d)}</div><div class="k-sub">${dlPasca.txt} dari spending INA-CBG</div></div>
+          <div class="kpi ${dlPasca.d >= 0 ? "green" : "red"}"><div class="k-lbl">Selisih vs INA-CBG</div><div class="k-val">${dlPasca.txt}</div><div class="k-sub">${signedRpDelta(dlPasca.d)}</div></div>
         </div>
         <div class="exec-cover-loci">${cards}</div>
-        <div class="map-box exec-cover-map" data-map="all"></div>
+        <div class="map-box exec-cover-map" data-map="all" role="img" aria-label="Peta empat lokus piloting iDRG"></div>
       </div>`;
-    return frame("Kasus Eksisting Lokus Piloting iDRG", "", body, `${tarifNote}`);
+    return frame("Kasus Eksisting Lokus Piloting iDRG", "", body, "", "pilot-overview");
   }
 
   function renderExecKesimpulan() {
@@ -1233,7 +1250,7 @@
           <li>Ditambah <b>${fN(T.tanpa.cases)}</b> kasus tanpa RS berhak, total keluar lokus menjadi <b>${fN(T.tidak.cases)}</b> kasus (${fP(ratio(T.tidak.cases, T.totals.cases))}).</li>
         </ul></div>
       </div>`;
-    return frame("Skema Simulasi RBKP & Kapasitas Faskes (4 Lokus)", "", body, `Data Uji Coba iDRG (${fN(T.totals.cases)} kasus, ${T.rsCount} RS, ${capShortLabel()}).`);
+    return frame("Skema Simulasi RBKP & Kapasitas Faskes (4 Lokus)", "", body, `${esc(PERIOD_BADGE)} (${fN(T.totals.cases)} kasus, ${T.rsCount} RS, ${capShortLabel()}).`);
   }
 
   function renderExecAgregat() {
@@ -2239,6 +2256,41 @@
     });
     document.getElementById("modeExecBtn")?.addEventListener("click", () => setMode("exec"));
     document.getElementById("modeTechBtn")?.addEventListener("click", () => setMode("tech"));
+    const syncPeriodUi = () => {
+      const cfg = PERIOD_CONFIG[state.period] || PERIOD_CONFIG.okt_oct;
+      const brandPeriod = document.getElementById("pilotBrandPeriod");
+      if (brandPeriod) brandPeriod.textContent = `${cfg.sideLabel} · ${cfg.short}`;
+      const sideNote = document.getElementById("pilotSideNote");
+      if (sideNote) sideNote.innerHTML = `<b>Data:</b> ${esc(cfg.sideLabel)} (${fN(D.meta.rows)} baris).<br><b>Tarif iDRG:</b> ${TARIF_IDRG}.<br>Navigasi: ◀ ▶ atau tombol panah keyboard.`;
+    };
+    const periodSel = document.getElementById("periodSelect");
+    if (periodSel) {
+      periodSel.value = state.period;
+      if (!window.pilotingData2025) {
+        const opt2025 = periodSel.querySelector('option[value="jan_des"]');
+        if (opt2025) opt2025.disabled = true;
+      }
+      periodSel.addEventListener("change", (e) => {
+        const nextPeriod = e.target.value;
+        const cfg = PERIOD_CONFIG[nextPeriod];
+        if (!cfg || !cfg.data()) {
+          periodSel.value = state.period;
+          toast("Data periode yang dipilih belum tersedia.");
+          return;
+        }
+        state.period = nextPeriod;
+        localStorage.setItem("pilot_period", nextPeriod);
+        D = cfg.data();
+        PERIOD = cfg.label;
+        PERIOD_BADGE = cfg.badge;
+        state.service = {};
+        state.detailPage = {};
+        W = null;
+        syncPeriodUi();
+        recompute();
+        show(state.view);
+      });
+    }
     const scenSel = document.getElementById("scenarioSelect");
     if (scenSel) {
       scenSel.value = state.scenario;
@@ -2314,7 +2366,7 @@
     document.getElementById("sideCloseBtn")?.addEventListener("click", () => setSidebarCollapsed(true));
     setSidebarCollapsed(localStorage.getItem("pilot_side_collapsed") === "1");
     window.addEventListener("resize", fit);
-    document.getElementById("pilotSideNote").innerHTML = `<b>Data:</b> Uji Coba iDRG (${fN(D.meta.rows)} baris).<br><b>Tarif iDRG:</b> ${TARIF_IDRG}.<br>Navigasi: ◀ ▶ atau tombol panah keyboard.`;
+    syncPeriodUi();
     syncModeUi();
     recompute();
     show(state.view);
