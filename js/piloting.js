@@ -2,8 +2,8 @@
 (function () {
   "use strict";
   const PERIOD_CONFIG = {
-    okt_oct: { data: () => window.pilotingData, label: "15 Okt 2025 - 14 Okt 2026", short: "Okt 2025 – Okt 2026", badge: "Data Uji Coba iDRG", sideLabel: "Uji Coba iDRG" },
-    jan_des: { data: () => window.pilotingData2025, label: "Januari - Desember 2025", short: "Jan – Des 2025", badge: "Data Klaim 2025", sideLabel: "Klaim 2025" },
+    okt_oct: { data: () => window.pilotingData, label: "15 Okt 2025 - 14 Okt 2026", short: "Okt 2025 – Okt 2026", badge: "Data Spending s1_v2 (Uji Coba iDRG)", sideLabel: "Uji Coba iDRG · s1_v2" },
+    jan_des: { data: () => window.pilotingData2025, label: "Januari - Desember 2025", short: "Jan – Des 2025", badge: "Data Spending s1_v2 (Klaim 2025)", sideLabel: "Klaim 2025 · s1_v2" },
   };
   let initialPeriod = localStorage.getItem("pilot_period") || "okt_oct";
   if (!PERIOD_CONFIG[initialPeriod] || !PERIOD_CONFIG[initialPeriod].data()) initialPeriod = "okt_oct";
@@ -13,7 +13,7 @@
   const LV_SHORT = ["TK", "D", "M", "U", "P"];
   let PERIOD = PERIOD_CONFIG[initialPeriod].label;
   let PERIOD_BADGE = PERIOD_CONFIG[initialPeriod].badge;
-  const TARIF_IDRG = "(CW Asli × Adj CW) × NBR A × AF Utilisasi";
+  const TARIF_IDRG = D?.meta?.tariffIdrg || "Mirroring iDRG · kolom idrg_total_tarif_af_kris";
   const MATRIX_ROWS = 20;
   const MARKET_SHARE_ROWS = 12;
   const SIMULASI_ROWS = 12;
@@ -167,7 +167,7 @@
     if (r.locus.defaultedDasar) notes.push(`${fN(r.locus.defaultedDasar)} kasus tanpa mapping kompetensi awal diklasifikasikan sebagai Dasar`);
     return notes.length ? `*${notes.join("; ")}. ` : "";
   };
-  const tarifNote = `Spending INA-CBG = total tarif INA-CBG; spending iDRG = ${TARIF_IDRG}.`;
+  const tarifNote = `Spending INA-CBG = kolom total_tarif; spending iDRG = kolom idrg_total_tarif_af_kris (Mirroring iDRG).`;
 
   // ---------- map ----------
   let svgCache = null;
@@ -1913,11 +1913,11 @@
     };
 
     addSheet("Metodologi", [
-      { Item: "Sumber data", Keterangan: `Folder okt2026/NEW: ${D.meta.source.join("; ")}` },
+      { Item: "Sumber data", Keterangan: D.meta.source.join("; ") },
       { Item: "Periode", Keterangan: PERIOD },
       { Item: "Lokus", Keterangan: D.loci.map((l) => l.label).join(", ") },
-      { Item: "Spending INA-CBG", Keterangan: "Kolom total_tarif_inacbg" },
-      { Item: "Spending iDRG", Keterangan: `Kolom idrg_total_tarif_1363_dengan_af (${TARIF_IDRG})` },
+      { Item: "Spending INA-CBG", Keterangan: "Kolom total_tarif" },
+      { Item: "Spending iDRG", Keterangan: D.meta.tariffIdrg || "Mirroring iDRG · kolom idrg_total_tarif_af_kris" },
       { Item: "24 layanan", Keterangan: "Kolom kelompok_icd" },
       { Item: "Tingkat klaim", Keterangan: "Kolom klaim_kompetensi_adj (Dasar, Madya, Utama, Paripurna)" },
       { Item: "Kompetensi RS", Keterangan: "Kolom faskes_kompetensi per RS per layanan; kosong dianggap Tidak Kompeten" },
@@ -2261,7 +2261,7 @@
       const brandPeriod = document.getElementById("pilotBrandPeriod");
       if (brandPeriod) brandPeriod.textContent = `${cfg.sideLabel} · ${cfg.short}`;
       const sideNote = document.getElementById("pilotSideNote");
-      if (sideNote) sideNote.innerHTML = `<b>Data:</b> ${esc(cfg.sideLabel)} (${fN(D.meta.rows)} baris).<br><b>Tarif iDRG:</b> ${TARIF_IDRG}.<br>Navigasi: ◀ ▶ atau tombol panah keyboard.`;
+      if (sideNote) sideNote.innerHTML = `<b>Data:</b> ${esc(D.meta.source.join(", "))} (${fN(D.meta.rows)} baris).<br><b>Tarif iDRG:</b> ${esc(D.meta.tariffIdrg || TARIF_IDRG)}.<br>Navigasi: ◀ ▶ atau tombol panah keyboard.`;
     };
     const periodSel = document.getElementById("periodSelect");
     if (periodSel) {
