@@ -3494,6 +3494,22 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     `;
   }
 
+  function hospitalRegional(province) {
+    const p = String(province || "").toUpperCase();
+    if (/BANTEN|DKI|JAWA|YOGYAKARTA|DIY/.test(p)) return "Reg 1";
+    if (/SUMATERA BARAT|RIAU|SUMATERA SELATAN|LAMPUNG|BALI|NUSA TENGGARA BARAT|NTB/.test(p)) return "Reg 2";
+    if (/ACEH|NAD|SUMATERA UTARA|JAMBI|BENGKULU|BANGKA|KEPULAUAN RIAU|KALIMANTAN BARAT|KALIMANTAN TENGAH|KALIMANTAN SELATAN|KALIMANTAN TIMUR|SULAWESI|GORONTALO/.test(p)) return "Reg 3";
+    if (/KALIMANTAN UTARA|NUSA TENGGARA TIMUR|NTT|MALUKU|PAPUA$|PAPUA BARAT$/.test(p)) return "Reg 4";
+    if (/PAPUA/.test(p)) return "Reg 5";
+    return "Lainnya";
+  }
+
+  function hospitalOwnership(hospital) {
+    if (hospital.ownership) return hospital.ownership;
+    // Dataset agregat tidak memuat atribut kepemilikan; klasifikasi ini hanya untuk tampilan ringkas.
+    return /^(RSUD|RSUP|RSJ\b|RSP\b|RSK\b)/i.test(String(hospital.name || "")) ? "Pemerintah" : "Swasta";
+  }
+
   function hospitalSpendingRow(hospital) {
     const cls = String(hospital.class || "").trim().toUpperCase();
     const {ri, rj} = window.NationalSpendingCore.rawat(window.nationalSpendingData[activeDatasetKey], hospital.code);

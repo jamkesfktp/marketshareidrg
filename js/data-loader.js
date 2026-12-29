@@ -23,7 +23,7 @@
     "js/table-copy.js?v=20260910-no-highlight",
     "js/imagegen-slides.js?v=20261215-imagegen",
     "js/national-spending-core.js?v=20261229-v4-actual",
-    "js/app.js?v=20261229-v4-actual"
+    "js/app.js?v=20261229-v4-actual-fix1"
   ];
 
   function appendScript(src) {
