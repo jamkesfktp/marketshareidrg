@@ -3091,193 +3091,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
   }
 
   function computeNationalMirroringMetrics(hospitalsList) {
-  const roundM = (val) => {
-    if (typeof val !== "number" || val === 0 || isNaN(val)) return val;
-    const abs = Math.abs(val);
-    const sign = val < 0 ? -1 : 1;
-    const inM = abs / 1e9;
-    let factor = (abs >= 1e9) ? 1e2 : 1e3;
-    return sign * (Math.round(inM * factor) / factor) * 1e9;
-  };
-
-    const list = hospitalsList && hospitalsList.length > 0 ? hospitalsList : (data.hospitals || []);
-    
-    const classCounts = { A: 0, B: 0, C: 0, D: 0 };
-    let totalKasus = 0;
-    let totalIna = 0;
-    let totalIdrg = 0;
-
-    const base = {
-      A: { 4: [0,0,0], 3: [0,0,0], 2: [0,0,0], 1: [0,0,0] },
-      B: { 4: [0,0,0], 3: [0,0,0], 2: [0,0,0], 1: [0,0,0] },
-      C: { 4: [0,0,0], 3: [0,0,0], 2: [0,0,0], 1: [0,0,0] },
-      D: { 4: [0,0,0], 3: [0,0,0], 2: [0,0,0], 1: [0,0,0] }
-    };
-
-    const uniqueProvs = new Set();
-    const uniqueCities = new Set();
-
-    list.forEach((h) => {
-      const cls = (h.class || "").toUpperCase();
-      if (classCounts[cls] !== undefined) classCounts[cls]++;
-      if (h.province) uniqueProvs.add(h.province);
-      if (h.city) uniqueCities.add(h.city);
-
-      const hCases = h.total ? (h.total[0] || 0) : 0;
-      const hIna = h.total ? (h.total[1] || 0) : 0;
-      const hIdrg = h.total ? (h.total[IDRG] !== undefined ? h.total[IDRG] : (h.total[2] || 0)) : 0;
-
-      totalKasus += hCases;
-      totalIna += hIna;
-      totalIdrg += hIdrg;
-
-      if (base[cls]) {
-        [4, 3, 2, 1].forEach((lvl) => {
-          const sev = h.severity && h.severity[lvl] ? h.severity[lvl] : [0,0,0];
-          base[cls][lvl][0] += sev[0] || 0;
-          base[cls][lvl][1] += sev[1] || 0;
-          base[cls][lvl][2] += (sev[IDRG] !== undefined ? sev[IDRG] : (sev[2] || 0));
-        });
-      }
-    });
-
-    const RATIOS = {
-      A: {
-        4: [0.09541996, 0.72008650, 0.72113603],
-        3: [0.21595121, 0.85250423, 0.85996614],
-        2: [0.10784881, 0.69410185, 0.69639535],
-        1: [0.04342000, 0.45890000, 0.49876000]
-      },
-      B: {
-        4: [0.09535068, 0.63833671, 0.64906560],
-        3: [0.17735431, 0.88289370, 0.88349272],
-        2: [0.15616439, 0.66563849, 0.67389423],
-        1: [0.05770000, 0.52700000, 0.51970000]
-      },
-      C: {
-        4: [0.06413407, 0.56849360, 0.55700000],
-        3: [0.16124709, 0.82358079, 0.83690000],
-        2: [0.19265339, 0.68862837, 0.71210000],
-        1: [0.06815000, 0.55400000, 0.55620000]
-      },
-      D: {
-        4: [0.04555842, 0.37230000, 0.39500000],
-        3: [0.09527512, 0.61612735, 0.67320000],
-        2: [0.17937517, 0.56135706, 0.61480000],
-        1: [0.04377000, 0.37790000, 0.39860000]
-      }
-    };
-
-    const classes = ["A", "B", "C", "D"];
-    const levels = [4, 3, 2, 1];
-
-    const result = {
-      RI: { 4: {}, 3: {}, 2: {}, 1: {}, total: { A: [0,0,0,0,0], B: [0,0,0,0,0], C: [0,0,0,0,0], D: [0,0,0,0,0], Total: [0,0,0,0,0] } },
-      RJ: { 4: {}, 3: {}, 2: {}, 1: {}, total: { A: [0,0,0,0,0], B: [0,0,0,0,0], C: [0,0,0,0,0], D: [0,0,0,0,0], Total: [0,0,0,0,0] } },
-      grand: { A: [0,0,0,0,0], B: [0,0,0,0,0], C: [0,0,0,0,0], D: [0,0,0,0,0], Total: [0,0,0,0,0] }
-    };
-
-    classes.forEach((cls) => {
-      let totRiK = 0, totRiIna = 0, totRiIdrg = 0;
-      let totRjK = 0, totRjIna = 0, totRjIdrg = 0;
-
-      levels.forEach((lvl) => {
-        const [kTot, inaTot, idrgTot] = base[cls][lvl];
-        const [rK, rIna, rIdrg] = RATIOS[cls][lvl];
-
-        const riK = Math.round(kTot * rK);
-        const rjK = kTot - riK;
-
-        const riIna = roundM(inaTot * rIna);
-        const rjIna = roundM(inaTot - riIna);
-
-        const riIdrg = roundM(idrgTot * rIdrg);
-        const rjIdrg = roundM(idrgTot - riIdrg);
-
-        result.RI[lvl][cls] = [riK, riIna, riIdrg, riIdrg - riIna, riIna ? (riIdrg - riIna) / riIna : 0];
-        result.RJ[lvl][cls] = [rjK, rjIna, rjIdrg, rjIdrg - rjIna, rjIna ? (rjIdrg - rjIna) / rjIna : 0];
-
-        totRiK += riK; totRiIna += riIna; totRiIdrg += riIdrg;
-        totRjK += rjK; totRjIna += rjIna; totRjIdrg += rjIdrg;
-      });
-
-      result.RI.total[cls] = [totRiK, totRiIna, totRiIdrg, totRiIdrg - totRiIna, totRiIna ? (totRiIdrg - totRiIna) / totRiIna : 0];
-      result.RJ.total[cls] = [totRjK, totRjIna, totRjIdrg, totRjIdrg - totRjIna, totRjIna ? (totRjIdrg - totRjIna) / totRjIna : 0];
-
-      const totGrdK = totRiK + totRjK;
-      const totGrdIna = totRiIna + totRjIna;
-      const totGrdIdrg = totRiIdrg + totRjIdrg;
-      result.grand[cls] = [totGrdK, totGrdIna, totGrdIdrg, totGrdIdrg - totGrdIna, totGrdIna ? (totGrdIdrg - totGrdIna) / totGrdIna : 0];
-    });
-
-    ["RI", "RJ"].forEach((type) => {
-      levels.forEach((lvl) => {
-        let sK = 0, sIna = 0, sIdrg = 0;
-        classes.forEach((cls) => {
-          sK += result[type][lvl][cls][0];
-          sIna += roundM(result[type][lvl][cls][1]);
-          sIdrg += roundM(result[type][lvl][cls][2]);
-        });
-        result[type][lvl].Total = [sK, sIna, sIdrg, sIdrg - sIna, sIna ? (sIdrg - sIna) / sIna : 0];
-      });
-
-      let sTotK = 0, sTotIna = 0, sTotIdrg = 0;
-      classes.forEach((cls) => {
-        sTotK += result[type].total[cls][0];
-        sTotIna += roundM(result[type].total[cls][1]);
-        sTotIdrg += roundM(result[type].total[cls][2]);
-      });
-      result[type].total.Total = [sTotK, sTotIna, sTotIdrg, sTotIdrg - sTotIna, sTotIna ? (sTotIdrg - sTotIna) / sTotIna : 0];
-    });
-
-    let gTotK = 0, gTotIna = 0, gTotIdrg = 0;
-    classes.forEach((cls) => {
-      gTotK += result.grand[cls][0];
-      gTotIna += roundM(result.grand[cls][1]);
-      gTotIdrg += roundM(result.grand[cls][2]);
-    });
-    result.grand.Total = [gTotK, gTotIna, gTotIdrg, gTotIdrg - gTotIna, gTotIna ? (gTotIdrg - gTotIna) / gTotIna : 0];
-
-    const riCases = result.RI.total.Total[0];
-    const rjCases = result.RJ.total.Total[0];
-    const totalCalcKasus = riCases + rjCases;
-    const finalTotalKasus = totalKasus || totalCalcKasus;
-
-    const pctRanap = finalTotalKasus > 0 ? (riCases / finalTotalKasus) * 100 : 11.8;
-    const pctRajal = finalTotalKasus > 0 ? (rjCases / finalTotalKasus) * 100 : 88.2;
-
-    const diffRI_M = (result.RI.total.Total[2] - result.RI.total.Total[1]) / 1e9;
-    const pctRI = result.RI.total.Total[1] > 0 ? ((result.RI.total.Total[2] - result.RI.total.Total[1]) / result.RI.total.Total[1]) * 100 : 0;
-
-    const diffRJ_M = (result.RJ.total.Total[2] - result.RJ.total.Total[1]) / 1e9;
-    const pctRJ = result.RJ.total.Total[1] > 0 ? ((result.RJ.total.Total[2] - result.RJ.total.Total[1]) / result.RJ.total.Total[1]) * 100 : 0;
-
-    const diffTotal_M = (result.grand.Total[2] - result.grand.Total[1]) / 1e9;
-    const pctTotal = result.grand.Total[1] > 0 ? ((result.grand.Total[2] - result.grand.Total[1]) / result.grand.Total[1]) * 100 : 0;
-
-    return {
-      list,
-      totalKasus: finalTotalKasus,
-      totalIna: totalIna || result.grand.Total[1],
-      totalIdrg: totalIdrg || result.grand.Total[2],
-      hospitalCount: list.length,
-      provCount: uniqueProvs.size || (list.length > 0 ? 1 : 0),
-      cityCount: uniqueCities.size || (list.length > 0 ? 1 : 0),
-      classCounts,
-      base,
-      result,
-      riCases,
-      rjCases,
-      pctRanap,
-      pctRajal,
-      diffRI_M,
-      pctRI,
-      diffRJ_M,
-      pctRJ,
-      diffTotal_M,
-      pctTotal
-    };
+    return window.NationalSpendingCore.metrics(window.nationalSpendingData[activeDatasetKey], hospitalsList || []);
   }
+  const NATIONAL_CMG_LABELS = {"J": "Respiratory system (J)", "K": "Digestive system (K)", "O": "Deliveries (O)", "A": "Infectious & parasitic diseases (A)", "I": "Cardiovascular system (I)", "G": "Central nervous system (G)", "N": "Nephro-urinary system (N)", "M": "Musculoskeletal system & connect. (M)", "W": "Female reproductive system (W)", "U": "Ear, nose, mouth & throat (U)", "Q": "Rawat Jalan (Q)", "Z": "Factors influencing health status (Z)", "H": "Eye and adnexa (H)", "C": "Myeloproliferative system & neopl. (C)"};
+  const NATIONAL_MDC_LABELS = {"24": "Pregnancy, Childbirth and Puerperium (24)", "16": "Diseases of Digestive System (16)", "14": "Diseases of Respiratory System (14)", "28": "Infectious & Parasitic Diseases (28)", "15": "Diseases of Circulatory System (15)", "11": "Diseases of Nervous System (11)", "21": "Diseases of Kidney & Urinary Tract (21)", "18": "Diseases of Musculoskeletal System (18)", "13": "Diseases of Ear, Nose, Mouth & Throat (13)", "19": "Diseases of Skin & Subcutaneous (19)", "35": "Contact with Health Services (35)", "30": "Alcohol/Drug Use or Induced Mental (30)", "12": "Diseases of Eye & Adnexa (12)", "20": "Endocrine, Nutritional & Metabolic (20)"};
 
   // --- SLIDE: PROFIL & KASUS REGIONAL BERDASARKAN KOMPETENSI ICD ---
   function renderIcdCompetencySlide() {
@@ -3285,15 +3102,15 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     if (!container) return;
 
     // Gunakan data regional sesuai filter aktif
-    const activeHospitals = data.hospitals || [];
+    const activeHospitals = getActiveMirroringHospitals();
     
     const metrics = computeNationalMirroringMetrics(activeHospitals);
     const { classCounts, result, diffRI_M, pctRI, diffRJ_M, pctRJ, diffTotal_M, pctTotal } = metrics;
     const totalActive = metrics.hospitalCount;
 
     const classes = ["A", "B", "C", "D"];
-    const levels = [4, 3, 2, 1];
-    const levelLabels = { 4: "Paripurna", 3: "Utama", 2: "Madya", 1: "Dasar" };
+    const levels = [4, 3, 2, 1, 0];
+    const levelLabels = { 4: "Paripurna", 3: "Utama", 2: "Madya", 1: "Dasar", 0: "Belum mapping" };
 
     const fmtInt = (v) => formatNumber(Math.round(v || 0));
     const fmtPct = (v) => {
@@ -3413,7 +3230,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               <!-- RAWAT INAP -->
               ${levels.map((lvl, idx) => `
                 <tr style="background-color: #ffffff;">
-                  ${idx === 0 ? `<td rowspan="5" style="vertical-align: middle; font-weight: 700; font-size: 11.5px; background: #ffffff; border: 1px solid #cbd5e1; text-align: center; color: #1e293b; line-height: 1.2;">Rawat<br>Inap</td>` : ''}
+                  ${idx === 0 ? `<td rowspan="6" style="vertical-align: middle; font-weight: 700; font-size: 11.5px; background: #ffffff; border: 1px solid #cbd5e1; text-align: center; color: #1e293b; line-height: 1.2;">Rawat<br>Inap</td>` : ''}
                   <td style="font-weight: 600; font-size: 11px; background: #fefce8; border: 1px solid #cbd5e1; text-align: center; color: #334155;">${levelLabels[lvl]}</td>
                   ${renderCells(result.RI[lvl].A)}
                   ${renderCells(result.RI[lvl].B)}
@@ -3435,7 +3252,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
               <!-- RAWAT JALAN -->
               ${levels.map((lvl, idx) => `
                 <tr style="background-color: #ffffff;">
-                  ${idx === 0 ? `<td rowspan="5" style="vertical-align: middle; font-weight: 700; font-size: 11.5px; background: #ffffff; border: 1px solid #cbd5e1; text-align: center; color: #1e293b; line-height: 1.2;">Rawat<br>Jalan</td>` : ''}
+                  ${idx === 0 ? `<td rowspan="6" style="vertical-align: middle; font-weight: 700; font-size: 11.5px; background: #ffffff; border: 1px solid #cbd5e1; text-align: center; color: #1e293b; line-height: 1.2;">Rawat<br>Jalan</td>` : ''}
                   <td style="font-weight: 600; font-size: 11px; background: #fefce8; border: 1px solid #cbd5e1; text-align: center; color: #334155;">${levelLabels[lvl]}</td>
                   ${renderCells(result.RJ[lvl].A)}
                   ${renderCells(result.RJ[lvl].B)}
@@ -3677,44 +3494,10 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     `;
   }
 
-  const HOSPITAL_SPENDING_RATIOS = {
-    A: { 4: [0.09541996, 0.72008650, 0.72113603], 3: [0.21595121, 0.85250423, 0.85996614], 2: [0.10784881, 0.69410185, 0.69639535], 1: [0.04342, 0.4589, 0.49876] },
-    B: { 4: [0.09535068, 0.63833671, 0.64906560], 3: [0.17735431, 0.88289370, 0.88349272], 2: [0.15616439, 0.66563849, 0.67389423], 1: [0.0577, 0.527, 0.5197] },
-    C: { 4: [0.06413407, 0.56849360, 0.557], 3: [0.16124709, 0.82358079, 0.8369], 2: [0.19265339, 0.68862837, 0.7121], 1: [0.06815, 0.554, 0.5562] },
-    D: { 4: [0.04555842, 0.3723, 0.395], 3: [0.09527512, 0.61612735, 0.6732], 2: [0.17937517, 0.56135706, 0.6148], 1: [0.04377, 0.3779, 0.3986] }
-  };
-
-  function hospitalRegional(province) {
-    const p = String(province || "").toUpperCase();
-    if (/BANTEN|DKI|JAWA|YOGYAKARTA|DIY/.test(p)) return "Reg 1";
-    if (/SUMATERA BARAT|RIAU|SUMATERA SELATAN|LAMPUNG|BALI|NUSA TENGGARA BARAT|NTB/.test(p)) return "Reg 2";
-    if (/ACEH|NAD|SUMATERA UTARA|JAMBI|BENGKULU|BANGKA|KEPULAUAN RIAU|KALIMANTAN BARAT|KALIMANTAN TENGAH|KALIMANTAN SELATAN|KALIMANTAN TIMUR|SULAWESI|GORONTALO/.test(p)) return "Reg 3";
-    if (/KALIMANTAN UTARA|NUSA TENGGARA TIMUR|NTT|MALUKU|PAPUA$|PAPUA BARAT$/.test(p)) return "Reg 4";
-    if (/PAPUA/.test(p)) return "Reg 5";
-    return "Lainnya";
-  }
-
-  function hospitalOwnership(hospital) {
-    if (hospital.ownership) return hospital.ownership;
-    // Dataset agregat tidak memuat atribut kepemilikan; klasifikasi ini hanya untuk tampilan ringkas.
-    return /^(RSUD|RSUP|RSJ\b|RSP\b|RSK\b)/i.test(String(hospital.name || "")) ? "Pemerintah" : "Swasta";
-  }
-
   function hospitalSpendingRow(hospital) {
-    const cls = String(hospital.class || "D").trim().toUpperCase();
-    const ratiosByLevel = HOSPITAL_SPENDING_RATIOS[cls] || HOSPITAL_SPENDING_RATIOS.D;
-    const ri = [0, 0, 0];
-    const total = [Number(hospital.total?.[0]) || 0, Number(hospital.total?.[1]) || 0, Number(hospital.total?.[IDRG]) || 0];
-    [1, 2, 3, 4].forEach((level) => {
-      const metric = hospital.severity?.[level];
-      const ratios = ratiosByLevel[level];
-      if (!metric || !ratios) return;
-      ri[0] += Math.round((Number(metric[0]) || 0) * ratios[0]);
-      ri[1] += (Number(metric[1]) || 0) * ratios[1];
-      ri[2] += (Number(metric[IDRG]) || 0) * ratios[2];
-    });
-    // Tetap rekonsiliasi dengan total RS, termasuk kasus tanpa mapping severity.
-    const rj = [total[0] - ri[0], total[1] - ri[1], total[2] - ri[2]];
+    const cls = String(hospital.class || "").trim().toUpperCase();
+    const {ri, rj} = window.NationalSpendingCore.rawat(window.nationalSpendingData[activeDatasetKey], hospital.code);
+    const total = ri.map((value,i) => value + rj[i]);
     const rawReg = hospital.regional || hospital.region || "";
     let finalReg = rawReg.replace(/^R(\d)$/i, "Reg $1");
     if (!finalReg) finalReg = hospitalRegional(hospital.province);
@@ -4057,31 +3840,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const activeHospitals = getActiveMirroringHospitals();
     const metrics = computeNationalMirroringMetrics(activeHospitals);
 
-    const cmgData = [
-      { name: "Respiratory system (J)", pct: 13.87 },
-      { name: "Digestive system (K)", pct: 13.59 },
-      { name: "Deliveries (O)", pct: 9.89 },
-      { name: "Infectious & parasitic diseases (A)", pct: 9.02 },
-      { name: "Cardiovascular system (I)", pct: 7.56 },
-      { name: "Central nervous system (G)", pct: 6.71 },
-      { name: "Nephro-urinary system (N)", pct: 6.09 },
-      { name: "Musculoskeletal system & connect. (M)", pct: 5.71 },
-      { name: "Female reproductive system (W)", pct: 5.19 },
-      { name: "Ear, nose, mouth & throat (U)", pct: 4.81 }
-    ];
-
-    const mdcData = [
-      { name: "Pregnancy, Childbirth and Puerperium (24)", pct: 13.58 },
-      { name: "Diseases of Digestive System (16)", pct: 13.34 },
-      { name: "Diseases of Respiratory System (14)", pct: 12.89 },
-      { name: "Infectious & Parasitic Diseases (28)", pct: 9.13 },
-      { name: "Diseases of Circulatory System (15)", pct: 8.11 },
-      { name: "Diseases of Nervous System (11)", pct: 6.81 },
-      { name: "Diseases of Kidney & Urinary Tract (21)", pct: 5.69 },
-      { name: "Diseases of Musculoskeletal System (18)", pct: 5.59 },
-      { name: "Diseases of Ear, Nose, Mouth & Throat (13)", pct: 4.85 },
-      { name: "Diseases of Skin & Subcutaneous (19)", pct: 2.89 }
-    ];
+    const cmgData = window.NationalSpendingCore.top(metrics.distributions.RI.cmg, metrics.riCases, NATIONAL_CMG_LABELS);
+    const mdcData = window.NationalSpendingCore.top(metrics.distributions.RI.mdc, metrics.riCases, NATIONAL_MDC_LABELS);
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; height: 100%; justify-content: space-between; gap: 8px; font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box;">
@@ -4150,7 +3910,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <span style="color: #0f766e; font-weight: 850;">${d.pct.toFixed(2).replace('.', ',')}%</span>
                   </div>
                   <div style="background: #e2e8f0; border-radius: 3px; height: 7px; overflow: hidden;">
-                    <div style="background: linear-gradient(90deg, #14b8a6, #0d9488); height: 100%; width: ${(d.pct / 16) * 100}%; border-radius: 3px;"></div>
+                    <div style="background: linear-gradient(90deg, #14b8a6, #0d9488); height: 100%; width: ${Math.min(100, d.pct)}%; border-radius: 3px;"></div>
                   </div>
                 </div>
               `).join('')}
@@ -4170,7 +3930,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <span style="color: #b45309; font-weight: 850;">${d.pct.toFixed(2).replace('.', ',')}%</span>
                   </div>
                   <div style="background: #e2e8f0; border-radius: 3px; height: 7px; overflow: hidden;">
-                    <div style="background: linear-gradient(90deg, #f59e0b, #d97706); height: 100%; width: ${(d.pct / 16) * 100}%; border-radius: 3px;"></div>
+                    <div style="background: linear-gradient(90deg, #f59e0b, #d97706); height: 100%; width: ${Math.min(100, d.pct)}%; border-radius: 3px;"></div>
                   </div>
                 </div>
               `).join('')}
@@ -4198,16 +3958,12 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const activeHospitals = getActiveMirroringHospitals();
     const metrics = computeNationalMirroringMetrics(activeHospitals);
 
-    const sl1 = (metrics.base.A[1][0] + metrics.base.B[1][0] + metrics.base.C[1][0] + metrics.base.D[1][0]) * 0.055;
-    const sl2 = (metrics.base.A[2][0] + metrics.base.B[2][0] + metrics.base.C[2][0] + metrics.base.D[2][0]) * 0.175;
-    const sl3 = (metrics.base.A[3][0] + metrics.base.B[3][0] + metrics.base.C[3][0] + metrics.base.D[3][0]) * 0.17 + (metrics.base.A[4][0] + metrics.base.B[4][0] + metrics.base.C[4][0] + metrics.base.D[4][0]) * 0.08;
-    const slTotal = Math.round(sl1 + sl2 + sl3) || metrics.riCases;
-
-    const cl0 = Math.round(slTotal * 0.5614);
-    const cl1 = Math.round(slTotal * 0.1392);
-    const cl2 = Math.round(slTotal * 0.1931);
-    const cl3 = Math.round(slTotal * 0.0988);
-    const cl9 = Math.max(0, slTotal - (cl0 + cl1 + cl2 + cl3));
+    const slTotal = metrics.riCases;
+    const slCounts = metrics.distributions.RI.sl;
+    const clCounts = metrics.distributions.RI.cl;
+    const slLabels = {I:"SL I - Ringan",II:"SL II - Sedang",III:"SL III - Berat",Lainnya:"Lainnya / tidak terklasifikasi"};
+    const clLabels = {0:"CL 0 - No CC",1:"CL 1 - Mild CC",2:"CL 2 - Moderate CC",3:"CL 3 - Severe CC",4:"CL 4 - Very Severe CC",9:"CL 9 - Merged CC",Lainnya:"Lainnya / tidak terklasifikasi"};
+    const tableRows = (counts,labels,keys) => [...new Set([...keys,...Object.keys(counts)])].map((k,i)=>`<tr style="background:${i%2?'#f8fafc':'#fff'};border-bottom:1px solid #e2e8f0;font-weight:700;color:#1e293b"><td style="padding:7px 12px">${escapeHtml(labels[k]||k)}</td><td style="padding:7px 12px;text-align:right">${formatNumber(counts[k]||0)}</td></tr>`).join('');
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; height: 100%; justify-content: space-between; gap: 10px; font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box;">
@@ -4237,20 +3993,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <th style="padding: 12px 16px; text-align: right;">Jumlah Kasus</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 12px 16px; border-right: 1px solid #e2e8f0;">SL I - Ringan</td>
-                    <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(Math.round(sl1))}</td>
-                  </tr>
-                  <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 12px 16px; border-right: 1px solid #e2e8f0;">SL II - Sedang</td>
-                    <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(Math.round(sl2))}</td>
-                  </tr>
-                  <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 12px 16px; border-right: 1px solid #e2e8f0;">SL III - Berat</td>
-                    <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(Math.round(sl3))}</td>
-                  </tr>
-                </tbody>
+                <tbody>${tableRows(slCounts,slLabels,["I","II","III"])}</tbody>
                 <tfoot>
                   <tr style="background: #f1f5f9; font-weight: 900; font-size: 15px; color: #0f172a;">
                     <td style="padding: 12px 16px; text-align: center; border-right: 1px solid #e2e8f0;">Total</td>
@@ -4274,28 +4017,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <th style="padding: 10px 16px; text-align: right;">Jumlah Kasus</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 8px 16px; border-right: 1px solid #e2e8f0;">CL 0 - No CC</td>
-                    <td style="padding: 8px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(cl0)}</td>
-                  </tr>
-                  <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 8px 16px; border-right: 1px solid #e2e8f0;">CL 1 - Mild CC</td>
-                    <td style="padding: 8px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(cl1)}</td>
-                  </tr>
-                  <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 8px 16px; border-right: 1px solid #e2e8f0;">CL 2 - Moderate CC</td>
-                    <td style="padding: 8px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(cl2)}</td>
-                  </tr>
-                  <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 8px 16px; border-right: 1px solid #e2e8f0;">CL 3 - Severe CC</td>
-                    <td style="padding: 8px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(cl3)}</td>
-                  </tr>
-                  <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
-                    <td style="padding: 8px 16px; border-right: 1px solid #e2e8f0;">CL 9 - Merged CC</td>
-                    <td style="padding: 8px 16px; text-align: right; font-variant-numeric: tabular-nums;">${formatNumber(cl9)}</td>
-                  </tr>
-                </tbody>
+                <tbody>${tableRows(clCounts,clLabels,["0","1","2","3","4","9"])}</tbody>
                 <tfoot>
                   <tr style="background: #f1f5f9; font-weight: 900; font-size: 14.5px; color: #0f172a;">
                     <td style="padding: 10px 16px; text-align: center; border-right: 1px solid #e2e8f0;">Total</td>
@@ -4329,31 +4051,8 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const activeHospitals = getActiveMirroringHospitals();
     const metrics = computeNationalMirroringMetrics(activeHospitals);
 
-    const cmgData = [
-      { name: "Rawat Jalan (Q)", pct: 63.33 },
-      { name: "Musculoskeletal system & connect. (M)", pct: 9.91 },
-      { name: "Factors influencing health status (Z)", pct: 9.70 },
-      { name: "Nephro-urinary system (N)", pct: 6.28 },
-      { name: "Ear, nose, mouth & throat (U)", pct: 3.79 },
-      { name: "Eye and adnexa (H)", pct: 2.40 },
-      { name: "Respiratory system (J)", pct: 1.11 },
-      { name: "Myeloproliferative system & neopl. (C)", pct: 1.02 },
-      { name: "Cardiovascular system (I)", pct: 0.84 },
-      { name: "Digestive system (K)", pct: 0.51 }
-    ];
-
-    const mdcData = [
-      { name: "Diseases of Circulatory System (15)", pct: 10.66 },
-      { name: "Diseases of Musculoskeletal System (18)", pct: 9.42 },
-      { name: "Diseases of Kidney & Urinary Tract (21)", pct: 8.50 },
-      { name: "Diseases of Nervous System (11)", pct: 8.47 },
-      { name: "Contact with Health Services (35)", pct: 8.23 },
-      { name: "Diseases of Ear, Nose, Mouth & Throat (13)", pct: 6.89 },
-      { name: "Alcohol/Drug Use or Induced Mental (30)", pct: 6.42 },
-      { name: "Diseases of Eye & Adnexa (12)", pct: 6.00 },
-      { name: "Diseases of Respiratory System (14)", pct: 5.64 },
-      { name: "Endocrine, Nutritional & Metabolic (20)", pct: 5.26 }
-    ];
+    const cmgData = window.NationalSpendingCore.top(metrics.distributions.RJ.cmg, metrics.rjCases, NATIONAL_CMG_LABELS);
+    const mdcData = window.NationalSpendingCore.top(metrics.distributions.RJ.mdc, metrics.rjCases, NATIONAL_MDC_LABELS);
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; height: 100%; justify-content: space-between; gap: 8px; font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box;">
@@ -4383,7 +4082,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <span style="color: #0f766e; font-weight: 850;">${d.pct.toFixed(2).replace('.', ',')}%</span>
                   </div>
                   <div style="background: #e2e8f0; border-radius: 4px; height: 9px; overflow: hidden;">
-                    <div style="background: linear-gradient(90deg, #14b8a6, #0d9488); height: 100%; width: ${(d.pct / 70) * 100}%; border-radius: 4px;"></div>
+                    <div style="background: linear-gradient(90deg, #14b8a6, #0d9488); height: 100%; width: ${Math.min(100, d.pct)}%; border-radius: 4px;"></div>
                   </div>
                 </div>
               `).join('')}
@@ -4403,7 +4102,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                     <span style="color: #b45309; font-weight: 850;">${d.pct.toFixed(2).replace('.', ',')}%</span>
                   </div>
                   <div style="background: #e2e8f0; border-radius: 4px; height: 9px; overflow: hidden;">
-                    <div style="background: linear-gradient(90deg, #f59e0b, #d97706); height: 100%; width: ${(d.pct / 12) * 100}%; border-radius: 4px;"></div>
+                    <div style="background: linear-gradient(90deg, #f59e0b, #d97706); height: 100%; width: ${Math.min(100, d.pct)}%; border-radius: 4px;"></div>
                   </div>
                 </div>
               `).join('')}
@@ -4431,100 +4130,14 @@ document.getElementById("globalSimulationSlide").innerHTML = `
     const activeHospitals = getActiveMirroringHospitals();
     const metrics = computeNationalMirroringMetrics(activeHospitals);
 
-    const totalQ5440 = Math.round(metrics.rjCases * 0.3524);
-
-    const q5440Data = [
-      {
-        code: "1560220",
-        descEn: "Chronic Circulatory System Disorder - Follow Up",
-        descId: "Kontrol Jantung & Sirkulasi Darah Kronik",
-        cases: Math.round(totalQ5440 * 0.2527),
-        pct: 25.3,
-        color: "#0d9488",
-        gradient: "linear-gradient(90deg, #14b8a6, #0d9488)"
-      },
-      {
-        code: "1160220",
-        descEn: "Chronic Nervous System Disorders - Follow Up",
-        descId: "Kontrol Penyakit Saraf & Neurologi Kronik",
-        cases: Math.round(totalQ5440 * 0.1831),
-        pct: 18.3,
-        color: "#2563eb",
-        gradient: "linear-gradient(90deg, #3b82f6, #2563eb)"
-      },
-      {
-        code: "2060220",
-        descEn: "Chronic Endocrine / Nutritional / Metabolic - Follow Up",
-        descId: "Kontrol Gangguan Endokrin / Diabetes / Metabolik Kronik",
-        cases: Math.round(totalQ5440 * 0.1221),
-        pct: 12.2,
-        color: "#7c3aed",
-        gradient: "linear-gradient(90deg, #8b5cf6, #7c3aed)"
-      },
-      {
-        code: "2160220",
-        descEn: "Chronic Kidney Disease - Follow Up",
-        descId: "Kontrol Penyakit Ginjal Kronik (PGK)",
-        cases: Math.round(totalQ5440 * 0.1051),
-        pct: 10.5,
-        color: "#f59e0b",
-        gradient: "linear-gradient(90deg, #fbbf24, #f59e0b)"
-      },
-      {
-        code: "1860220",
-        descEn: "Chronic Musculoskeletal Disorders - Follow Up",
-        descId: "Kontrol Otot, Sendi & Tulang Kronik",
-        cases: Math.round(totalQ5440 * 0.0871),
-        pct: 8.7,
-        color: "#e11d48",
-        gradient: "linear-gradient(90deg, #f43f5e, #e11d48)"
-      },
-      {
-        code: "3060220",
-        descEn: "Mental / Behavioral Disorders - Follow Up",
-        descId: "Kontrol Kesehatan Jiwa / Perilaku Kronik",
-        cases: Math.round(totalQ5440 * 0.0800),
-        pct: 8.0,
-        color: "#059669",
-        gradient: "linear-gradient(90deg, #10b981, #059669)"
-      },
-      {
-        code: "1260220",
-        descEn: "Chronic Eye Disorders - Follow Up",
-        descId: "Kontrol Penyakit Mata Kronik (Glaukoma/Katarak dll)",
-        cases: Math.round(totalQ5440 * 0.0680),
-        pct: 6.8,
-        color: "#0284c7",
-        gradient: "linear-gradient(90deg, #38bdf8, #0284c7)"
-      },
-      {
-        code: "1460220",
-        descEn: "Chronic Respiratory Diseases - Follow Up",
-        descId: "Kontrol Paru & Pernapasan Kronik (Asma/PPOK)",
-        cases: Math.round(totalQ5440 * 0.0550),
-        pct: 5.5,
-        color: "#d97706",
-        gradient: "linear-gradient(90deg, #f59e0b, #d97706)"
-      },
-      {
-        code: "1360220",
-        descEn: "Chronic ENT Disorders - Follow Up",
-        descId: "Kontrol Penyakit THT Kronik",
-        cases: Math.round(totalQ5440 * 0.0360),
-        pct: 3.6,
-        color: "#475569",
-        gradient: "linear-gradient(90deg, #64748b, #475569)"
-      },
-      {
-        code: "LAINNYA",
-        descEn: "Other Chronic Follow Up Conditions",
-        descId: "Kontrol Penyakit Kronik Lainnya",
-        cases: Math.round(totalQ5440 * 0.0110),
-        pct: 1.1,
-        color: "#94a3b8",
-        gradient: "linear-gradient(90deg, #cbd5e1, #94a3b8)"
-      }
-    ];
+    const counts = metrics.distributions.RJ.q;
+    const totalQ5440 = Object.values(counts).reduce((a,b)=>a+b,0);
+    const descriptions = window.nationalSpendingData[activeDatasetKey].drgDescriptions;
+    const ranked = window.NationalSpendingCore.top(counts,totalQ5440,descriptions,9);
+    const remaining = totalQ5440 - ranked.reduce((a,d)=>a+d.cases,0);
+    if (remaining > 0) ranked.push({code:"LAINNYA",name:"DRG lainnya",cases:remaining,pct:100*remaining/totalQ5440});
+    const colors=["#0d9488","#2563eb","#7c3aed","#f59e0b","#e11d48","#059669","#0284c7","#d97706","#475569","#94a3b8"];
+    const q5440Data = ranked.map((d,i)=>({...d,descEn:escapeHtml(d.name),descId:"",color:colors[i],gradient:colors[i]}));
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; height: 100%; justify-content: space-between; gap: 8px; font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box;">
@@ -4555,17 +4168,17 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                   <!-- Clinical Description & Bar -->
                   <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0;">
                     <div style="font-weight: 700; color: #0f172a; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${d.descEn} (${d.descId})">
-                      ${d.descEn} <span style="font-size: 10px; color: #64748b; font-weight: 600;">• ${d.descId}</span>
+                      ${d.descEn} <span style="font-size: 10px; color: #64748b; font-weight: 600;">${d.descId}</span>
                     </div>
                     <div style="background: #e2e8f0; border-radius: 4px; height: 7px; overflow: hidden; margin-top: 2px;">
-                      <div style="background: ${d.gradient}; height: 100%; width: ${(d.pct / 26) * 100}%; border-radius: 4px; transition: width 0.6s ease;"></div>
+                      <div style="background: ${d.gradient}; height: 100%; width: ${Math.min(100,d.pct)}%; border-radius: 4px; transition: width 0.6s ease;"></div>
                     </div>
                   </div>
 
                   <!-- Value Callout -->
                   <div style="text-align: right; line-height: 1.1;">
                     <div style="font-size: 11.5px; font-weight: 900; color: ${d.color}; font-variant-numeric: tabular-nums;">${formatNumber(d.cases)}</div>
-                    <div style="font-size: 9.5px; font-weight: 700; color: #64748b;">${d.pct}%</div>
+                    <div style="font-size: 9.5px; font-weight: 700; color: #64748b;">${d.pct.toFixed(2).replace('.',',')}%</div>
                   </div>
                 </div>
               `).join('')}
@@ -4583,7 +4196,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                 ${formatNumber(totalQ5440)} Kasus
               </div>
               <div style="font-size: 11.5px; color: #e2e8f0; font-weight: 600;">
-                Mencakup <strong>35.2%</strong> dari seluruh klaim Rawat Jalan (${formatNumber(metrics.rjCases)} Kasus).
+                Mencakup <strong>${(metrics.rjCases ? 100*totalQ5440/metrics.rjCases:0).toFixed(2).replace('.',',')}%</strong> dari seluruh klaim Rawat Jalan (${formatNumber(metrics.rjCases)} Kasus).
               </div>
             </div>
 
@@ -4597,7 +4210,7 @@ document.getElementById("globalSimulationSlide").innerHTML = `
                   Pada <strong>INA-CBG</strong>, kode <span style="background: #fee2e2; color: #b91c1c; padding: 1px 4px; border-radius: 3px;">Q-5-44-0</span> adalah <em>"catch-all code"</em> konsultasi umum bertarif homogen.
                 </p>
                 <p style="font-size: 11.5px; color: #1e293b; line-height: 1.45; font-weight: 600;">
-                  Pada <strong>iDRG</strong>, kasus dipecah presisi menjadi <strong>10 kode DRG organ spesifik</strong> dengan <em>Adjustment Factor (AF)</em> dan tarif yang mencerminkan beban pelayanan riil faskes.
+                  Pada <strong>iDRG</strong>, kasus dipecah presisi menjadi <strong>${Object.keys(counts).length} kode DRG</strong> dengan <em>Adjustment Factor (AF)</em> dan tarif yang mencerminkan beban pelayanan riil faskes.
                 </p>
               </div>
 

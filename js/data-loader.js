@@ -22,7 +22,8 @@
     "js/service-insights.js?v=20260918-layout-fix",
     "js/table-copy.js?v=20260910-no-highlight",
     "js/imagegen-slides.js?v=20261215-imagegen",
-    "js/app.js?v=20261215-level-zero-startup-fix"
+    "js/national-spending-core.js?v=20261229-v4-actual",
+    "js/app.js?v=20261229-v4-actual"
   ];
 
   function appendScript(src) {
@@ -43,6 +44,10 @@
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
     const datasets = JSON.parse(await new Response(stream).text());
     if (!datasets.okt_oct || !datasets.jan_des) throw new Error("Dataset periode uji coba dan 2025 tidak lengkap.");
+    const nationalResponse = await fetch("js/national-spending.json.gz?v=20261229-v4-actual", { cache: "no-cache" });
+    if (!nationalResponse.ok) throw new Error("Data rincian spending nasional gagal dimuat.");
+    const nationalStream = new Blob([await nationalResponse.arrayBuffer()]).stream().pipeThrough(new DecompressionStream("gzip"));
+    window.nationalSpendingData = JSON.parse(await new Response(nationalStream).text());
     const competencyResponse = await fetch("data/competencies-2026-12-01.json?v=20261208-des-competency-master", { cache: "no-cache" });
     if (!competencyResponse.ok) throw new Error("Master kompetensi RS Desember 2026 gagal dimuat.");
     const competencyMaster = await competencyResponse.json();
