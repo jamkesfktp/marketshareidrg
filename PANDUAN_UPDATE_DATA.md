@@ -2,9 +2,9 @@
 
 ## Sumber data aktif
 
-- 2025 (Januari–Desember): `C:\Users\PUSBIKES-KEMKES\Downloads\data_2025_spending_tarif_s1_v2_20261218.txt.zip`
-- Uji coba (15 Oktober 2025–14 Oktober 2026): `C:\Users\PUSBIKES-KEMKES\Downloads\data_2025_2026_spending_tarif_s1_v2_okt_okt_20261218.txt.zip`
-- Master kompetensi RS yang dipakai aplikasi: `data/competencies-2026-12-01.json`
+- 2025 (Januari-Desember): `C:\Users\PUSBIKES-KEMKES\Downloads\data_2025_spending_tarif_s1_v2_20261218.txt.zip` (dipertahankan).
+- Uji coba (15 Oktober 2025-14 Oktober 2026): `C:\Users\PUSBIKES-KEMKES\Downloads\Bahan Spending Okt-Okt_V4_20261229.zip`.
+- Master kompetensi RS: `data/competencies-2026-12-01.json` (dipertahankan).
 
 ## Kolom spending
 
@@ -12,22 +12,17 @@
 - iDRG dibaca langsung dari `idrg_total_tarif_af_kris`.
 - Nilai iDRG tidak dihitung ulang dengan rumus CW, NBR, atau AF.
 
-## Membangun data aplikasi
+## Membangun ulang data Okt-Okt V4
 
-Jalankan dari direktori utama aplikasi:
-
-```powershell
-node build_formula_datasets.js
-```
-
-Untuk mengganti satu periode saja, tentukan `ONLY_PERIOD` (`jan_des` atau `okt_oct`). Contoh:
+Ekstrak CSV dari ZIP ke `scratch/marketshare-okt-okt-v4-20261229/` (folder ini diabaikan Git). Jalankan dari direktori utama aplikasi:
 
 ```powershell
-$env:ONLY_PERIOD = 'jan_des'
-node build_formula_datasets.js
+$env:ONLY_PERIOD = 'okt_oct'
+node --max-old-space-size=8192 build_formula_datasets.js
 Remove-Item Env:ONLY_PERIOD
+python build_piloting_dataset_latest.py
 ```
 
-Dataset hasil disimpan di `js/data.json.gz`. Pembacaan CSV dilakukan bertahap; file `.csv.gz` juga didukung. Proses memeriksa jumlah kolom dan berhenti jika menemukan baris yang rusak. Ringkasan jumlah baris, rumah sakit, layanan, dan kasus dicetak ke konsol.
+Dataset utama hasil build disimpan di `js/data.json.gz`, sedangkan dataset empat lokus Okt-Okt di `js/piloting-data.js`. Dataset periode Januari-Desember 2025 tidak berubah. Untuk menggunakan lokasi CSV berbeda, atur variabel `OKT_OKT_CSV` dan `PILOTING_CSV`.
 
-Jangan masukkan CSV sumber atau berkas data mentah ke Git.
+Pembacaan CSV dilakukan bertahap. Proses utama memeriksa jumlah kolom dan berhenti jika ada baris yang rusak. Rekonsiliasi jumlah baris, rumah sakit, kasus, dan spending dari CSV sebelum menerbitkan hasil. Jangan masukkan CSV sumber atau berkas mentah ke Git.

@@ -37,7 +37,7 @@
 
   try {
     if (!window.DecompressionStream) throw new Error("Browser ini belum mendukung pembacaan data terkompresi. Gunakan browser terbaru.");
-    const response = await fetch("js/data.json.gz?v=20261218-s1-v2", { cache: "no-cache" });
+    const response = await fetch("js/data.json.gz?v=20261229-okt-v4", { cache: "no-cache" });
     if (!response.ok) throw new Error(`Data aplikasi gagal diunduh (HTTP ${response.status}).`);
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));

@@ -11,7 +11,7 @@ from build_piloting_dataset import ALLOWED_RS, LOCI, FORENSIK_MDC_TO_ICD
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.environ.get(
     "PILOTING_CSV",
-    r"C:\Users\PUSBIKES-KEMKES\Downloads\TARIF\okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv",
+    os.path.join(ROOT, "scratch", "marketshare-okt-okt-v4-20261229", "Bahan Spending Okt-Okt_V4_20261229.csv"),
 )
 OUTPUT = os.environ.get("PILOTING_OUTPUT", os.path.join(ROOT, "js", "piloting-data.js"))
 GLOBAL_VAR = os.environ.get("PILOTING_VAR", "window.pilotingData")

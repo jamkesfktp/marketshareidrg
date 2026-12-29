@@ -5,7 +5,7 @@ const zlib = require('zlib');
 
 const INPUTS = {
   jan_des: process.env.JAN_DES_CSV || 'C:\\Backup Riki\\Dokumen\\Market Share\\okt2026\\merged_2025_spending_grouper_2026_s1_v1.csv.gz',
-  okt_oct: process.env.OKT_OKT_CSV || 'C:\\Users\\PUSBIKES-KEMKES\\Downloads\\TARIF\\okt-okt_spending_uji_coba_grouper_2026_s1_v1.csv'
+  okt_oct: process.env.OKT_OKT_CSV || path.join(__dirname, 'scratch', 'marketshare-okt-okt-v4-20261229', 'Bahan Spending Okt-Okt_V4_20261229.csv')
 };
 const OUTPUT = process.env.DATASET_OUTPUT || path.join(__dirname, 'js', 'data.json.gz');
 const ONLY_PERIOD = process.env.ONLY_PERIOD || '';

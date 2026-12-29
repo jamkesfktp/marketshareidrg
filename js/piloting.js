@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const PERIOD_CONFIG = {
-    okt_oct: { data: () => window.pilotingData, label: "15 Okt 2025 - 14 Okt 2026", short: "Okt 2025 – Okt 2026", badge: "Data Spending s1_v2 (Uji Coba iDRG)", sideLabel: "Uji Coba iDRG · s1_v2" },
+    okt_oct: { data: () => window.pilotingData, label: "15 Okt 2025 - 14 Okt 2026", short: "Okt 2025 – Okt 2026", badge: "Data Spending V4 29 Des 2026 (Uji Coba iDRG)", sideLabel: "Uji Coba iDRG · V4" },
     jan_des: { data: () => window.pilotingData2025, label: "Januari - Desember 2025", short: "Jan – Des 2025", badge: "Data Spending s1_v2 (Klaim 2025)", sideLabel: "Klaim 2025 · s1_v2" },
   };
   let initialPeriod = localStorage.getItem("pilot_period") || "okt_oct";
